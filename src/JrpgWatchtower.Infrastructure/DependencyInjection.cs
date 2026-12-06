@@ -1,4 +1,6 @@
 using JrpgWatchtower.Infrastructure.Persistence;
+using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Infrastructure.NewsSources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +16,13 @@ public static class DependencyInjection
 
         services.AddDbContext<JrpgWatchtowerDbContext>(options =>
             options.UseSqlServer(connectionString, sql => sql.MigrationsAssembly(typeof(JrpgWatchtowerDbContext).Assembly.FullName)));
+        services.AddHttpClient("NewsFeeds", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("JRPG-Watchtower/1.0");
+        });
+        services.AddScoped<INewsSourceProvider, RssNewsSourceProvider>();
+        services.AddScoped<IRssDiscoveryService, RssDiscoveryService>();
 
         return services;
     }

@@ -43,3 +43,14 @@ dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatcht
 ```powershell
 dotnet test JrpgWatchtower.sln
 ```
+
+## RSS discovery
+
+The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS news sources to the `NewsSources` table with:
+
+- `SourceType = 0` (`Rss`)
+- `IsActive = true`
+- a valid `FeedUrl`
+- `ReliabilityLevel` set according to the source
+
+The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
