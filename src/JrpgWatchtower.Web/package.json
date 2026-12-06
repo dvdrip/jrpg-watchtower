@@ -1,0 +1,8 @@
+{
+  "name": "jrpg-watchtower-web",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build"
+  }
+}
