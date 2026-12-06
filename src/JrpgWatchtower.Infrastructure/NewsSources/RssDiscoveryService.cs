@@ -79,7 +79,7 @@ public sealed class RssDiscoveryService(
                         SourceUrl = normalizedUrl,
                         SourceTitle = item.Title[..Math.Min(item.Title.Length, 500)],
                         PublishedAt = item.PublishedAt,
-                        IsPrimarySource = false,
+                        IsPrimarySource = source.ReliabilityLevel == ReliabilityLevel.Official,
                         IsIndependentConfirmation = false
                     });
 

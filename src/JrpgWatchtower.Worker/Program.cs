@@ -19,7 +19,5 @@ RecurringJob.AddOrUpdate<IRssDiscoveryService>(
     "rss-discovery",
     service => service.DiscoverAsync(CancellationToken.None),
     "*/30 * * * *");
-builder.Services.AddHostedService<Worker>();
-
 var host = builder.Build();
 host.Run();

@@ -54,3 +54,9 @@ The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS 
 - `ReliabilityLevel` set according to the source
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
+
+## AI pipeline status
+
+The application defines typed contracts and validates classification, research, and editorial responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
+
+Live OpenAI and web-search adapters are not configured yet.

@@ -19,6 +19,7 @@
 
 - Implement classification, research, verification, editorial evaluation, and writing interfaces.
 - Add structured response validation and verification guards.
+- Add and configure live OpenAI and web-search adapters.
 
 ## Phase 4: Publishing
 
