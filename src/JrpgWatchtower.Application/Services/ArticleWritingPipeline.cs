@@ -33,7 +33,8 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
             .ToArray();
 
         var response = await writer.WriteAsync(
-            new ArticleWritingRequest(originalTitle, research.Summary, confirmedClaims, verifiedSources),
+            new VerifiedArticleWritingRequest(
+                new ArticleWritingRequest(originalTitle, research.Summary, confirmedClaims, verifiedSources)),
             cancellationToken);
 
         AiResponseValidator.ValidateArticleWritingResponse(response);

@@ -55,8 +55,10 @@ The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS 
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
 
-## AI pipeline status
+## AI configuration
 
-The application defines typed contracts and validates classification, research, and editorial responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
+The worker and API use the OpenAI Responses API for structured outputs; research also uses its built-in web search. Set `OPENAI_API_KEY` in the environment (or `OpenAI__ApiKey` in local environment configuration) and optionally set `OpenAI__Model`. No credentials are committed. The default model is `gpt-4.1-mini`. Without an API key, the worker leaves discovered stories queued.
 
-Live OpenAI and web-search adapters are not configured yet.
+The AI services validate all responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
+
+Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthinessScore` (both 0-100; defaults 70 and 65) to tune article eligibility. The worker classifies discovered stories, researches eligible matches, records verification reports, and creates drafts only after verification and editorial evaluation both pass.

@@ -32,7 +32,9 @@ public static class VerificationPolicy
             .Select(source => NormalizeSourceUrl(source.Url))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var trustedSourcesByUrl = trustedSources
-            .Where(source => reportedSourceUrls.Contains(NormalizeSourceUrl(source.Url)))
+            .Where(source =>
+                Enum.IsDefined(source.Reliability) &&
+                reportedSourceUrls.Contains(NormalizeSourceUrl(source.Url)))
             .GroupBy(source => NormalizeSourceUrl(source.Url), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 

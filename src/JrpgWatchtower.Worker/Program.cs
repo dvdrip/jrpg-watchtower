@@ -19,5 +19,9 @@ RecurringJob.AddOrUpdate<IRssDiscoveryService>(
     "rss-discovery",
     service => service.DiscoverAsync(CancellationToken.None),
     "*/30 * * * *");
+RecurringJob.AddOrUpdate<INewsProcessingService>(
+    "news-processing",
+    service => service.ProcessPendingAsync(CancellationToken.None),
+    "*/10 * * * *");
 var host = builder.Build();
 host.Run();

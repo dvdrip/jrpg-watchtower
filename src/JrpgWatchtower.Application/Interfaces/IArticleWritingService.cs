@@ -5,6 +5,6 @@ namespace JrpgWatchtower.Application.Interfaces;
 public interface IArticleWritingService
 {
     Task<ArticleWritingResponse> WriteAsync(
-        ArticleWritingRequest request,
+        VerifiedArticleWritingRequest request,
         CancellationToken cancellationToken = default);
 }
