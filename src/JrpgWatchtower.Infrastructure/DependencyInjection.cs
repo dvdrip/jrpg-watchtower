@@ -1,6 +1,9 @@
-using JrpgWatchtower.Infrastructure.Persistence;
 using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Application.DTOs;
+using JrpgWatchtower.Application.Services;
+using JrpgWatchtower.Infrastructure.AI;
 using JrpgWatchtower.Infrastructure.NewsSources;
+using JrpgWatchtower.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +26,29 @@ public static class DependencyInjection
         });
         services.AddScoped<INewsSourceProvider, RssNewsSourceProvider>();
         services.AddScoped<IRssDiscoveryService, RssDiscoveryService>();
+        services.AddOptions<OpenAiOptions>()
+            .Bind(configuration.GetSection(OpenAiOptions.SectionName))
+            .PostConfigure(options =>
+            {
+                options.ApiKey ??= Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+            });
+        services.AddOptions<EditorialThresholdOptions>()
+            .Bind(configuration.GetSection(EditorialThresholdOptions.SectionName))
+            .Validate(options =>
+                    options.MinimumRelevanceScore is >= 0 and <= 100 &&
+                    options.MinimumNewsworthinessScore is >= 0 and <= 100,
+                "Editorial thresholds must be between 0 and 100.");
+        services.AddHttpClient<OpenAiResponsesClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.openai.com/v1/");
+            client.Timeout = TimeSpan.FromMinutes(2);
+        });
+        services.AddScoped<IStoryClassificationService, OpenAiStoryClassificationService>();
+        services.AddScoped<IStoryResearchService, OpenAiStoryResearchService>();
+        services.AddScoped<IEditorialEvaluationService, OpenAiEditorialEvaluationService>();
+        services.AddScoped<IArticleWritingService, OpenAiArticleWritingService>();
+        services.AddScoped<ArticleWritingPipeline>();
+        services.AddScoped<INewsProcessingService, NewsProcessingService>();
 
         return services;
     }

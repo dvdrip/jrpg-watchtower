@@ -63,6 +63,16 @@ public sealed record ArticleWritingRequest(
     IReadOnlyCollection<ResearchClaimDto> ConfirmedClaims,
     IReadOnlyCollection<ResearchSourceDto> Sources);
 
+public sealed class VerifiedArticleWritingRequest
+{
+    internal VerifiedArticleWritingRequest(ArticleWritingRequest content)
+    {
+        Content = content;
+    }
+
+    public ArticleWritingRequest Content { get; }
+}
+
 public sealed record ArticleWritingResponse(
     string Title,
     string? Subtitle,
@@ -72,3 +82,11 @@ public sealed record ArticleWritingResponse(
 public sealed record VerificationDecision(
     VerificationStatus Status,
     string Explanation);
+
+public sealed class EditorialThresholdOptions
+{
+    public const string SectionName = "Editorial";
+
+    public int MinimumRelevanceScore { get; set; } = 70;
+    public int MinimumNewsworthinessScore { get; set; } = 65;
+}

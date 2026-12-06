@@ -1,0 +1,175 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using JrpgWatchtower.Application.DTOs;
+using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Application.Services;
+
+namespace JrpgWatchtower.Infrastructure.AI;
+
+public sealed class OpenAiStoryClassificationService(OpenAiResponsesClient client) : IStoryClassificationService
+{
+    private static readonly JsonNode Schema = JsonNode.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "matchedWatchlistEntryId": { "type": ["string", "null"] },
+            "category": {
+              "type": "string",
+              "enum": ["Remake", "Remaster", "Sequel", "Prequel", "NewGame", "ReleaseDate", "Localization", "Port", "DLC", "Expansion", "DeveloperNews", "Other"]
+            },
+            "relevanceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "explanation": { "type": "string" },
+            "worthResearch": { "type": "boolean" }
+          },
+          "required": ["matchedWatchlistEntryId", "category", "relevanceScore", "explanation", "worthResearch"],
+          "additionalProperties": false
+        }
+        """)!;
+
+    public async Task<StoryClassificationResponse> ClassifyAsync(
+        StoryClassificationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await client.GenerateStructuredAsync<StoryClassificationResponse>(
+            "Classify the news item against only the supplied JRPG watchlist. Respect excluded topics. Never invent a watchlist ID. Set worthResearch false when no candidate clearly matches. Return the best-fitting news category and a concise explanation.",
+            JsonSerializer.Serialize(request),
+            "story_classification",
+            Schema,
+            false,
+            cancellationToken);
+
+        AiResponseValidator.ValidateClassification(request, response);
+        return response;
+    }
+}
+
+public sealed class OpenAiStoryResearchService(OpenAiResponsesClient client) : IStoryResearchService
+{
+    private static readonly JsonNode Schema = JsonNode.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "summary": { "type": "string" },
+            "claims": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string" },
+                  "isConfirmed": { "type": "boolean" },
+                  "supportingSourceUrls": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["text", "isConfirmed", "supportingSourceUrls"],
+                "additionalProperties": false
+              }
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": { "type": "string" },
+                  "title": { "type": "string" },
+                  "publishedAt": { "type": ["string", "null"] }
+                },
+                "required": ["url", "title", "publishedAt"],
+                "additionalProperties": false
+              }
+            },
+            "confidenceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "hasMaterialContradiction": { "type": "boolean" },
+            "isRumor": { "type": "boolean" }
+          },
+          "required": ["summary", "claims", "sources", "confidenceScore", "hasMaterialContradiction", "isRumor"],
+          "additionalProperties": false
+        }
+        """)!;
+
+    public async Task<StoryResearchResponse> ResearchAsync(
+        StoryResearchRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await client.GenerateStructuredAsync<StoryResearchResponse>(
+            "Research this JRPG news item using web search. Find the original announcement or reporting and independent corroboration. Record source URLs, titles, and publication dates. Separate confirmed facts from speculation. Cite sources for every confirmed claim. Do not treat syndicated copies or sources repeating the same report as independent. Flag rumors and materially contradictory evidence. Never infer facts that the sources do not support.",
+            JsonSerializer.Serialize(request),
+            "story_research",
+            Schema,
+            true,
+            cancellationToken);
+
+        AiResponseValidator.ValidateResearch(response);
+        return response;
+    }
+}
+
+public sealed class OpenAiEditorialEvaluationService(OpenAiResponsesClient client) : IEditorialEvaluationService
+{
+    private static readonly JsonNode Schema = JsonNode.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "newsworthinessScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "isAlreadyCovered": { "type": "boolean" },
+            "deservesArticle": { "type": "boolean" },
+            "explanation": { "type": "string" }
+          },
+          "required": ["newsworthinessScore", "isAlreadyCovered", "deservesArticle", "explanation"],
+          "additionalProperties": false
+        }
+        """)!;
+
+    public async Task<EditorialEvaluationResponse> EvaluateAsync(
+        EditorialEvaluationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await client.GenerateStructuredAsync<EditorialEvaluationResponse>(
+            "Assess importance to JRPG fans, relevance, whether the story is already covered, and whether it merits a standalone news article. Score newsworthiness from 0 to 100. Do not recommend trivial updates or stories already covered.",
+            JsonSerializer.Serialize(request),
+            "editorial_evaluation",
+            Schema,
+            false,
+            cancellationToken);
+
+        AiResponseValidator.ValidateEditorialEvaluation(response);
+        return response;
+    }
+}
+
+public sealed class OpenAiArticleWritingService(OpenAiResponsesClient client) : IArticleWritingService
+{
+    private sealed record ArticleTextOutput(string Title, string? Subtitle, string BodyMarkdown);
+
+    private static readonly JsonNode Schema = JsonNode.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": ["string", "null"] },
+            "bodyMarkdown": { "type": "string" }
+          },
+          "required": ["title", "subtitle", "bodyMarkdown"],
+          "additionalProperties": false
+        }
+        """)!;
+
+    public async Task<ArticleWritingResponse> WriteAsync(
+        VerifiedArticleWritingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var output = await client.GenerateStructuredAsync<ArticleTextOutput>(
+            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Do not copy or closely paraphrase source articles.",
+            JsonSerializer.Serialize(request.Content),
+            "article_draft",
+            Schema,
+            false,
+            cancellationToken);
+        var response = new ArticleWritingResponse(output.Title, output.Subtitle, output.BodyMarkdown, client.Model);
+
+        AiResponseValidator.ValidateArticleWritingResponse(response);
+        return response;
+    }
+}
