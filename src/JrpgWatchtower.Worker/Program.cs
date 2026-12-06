@@ -1,6 +1,7 @@
 using JrpgWatchtower.Worker;
 using Hangfire;
 using JrpgWatchtower.Infrastructure;
+using JrpgWatchtower.Application.Interfaces;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -14,6 +15,10 @@ builder.Services.AddHangfire(configuration => configuration
     .UseRecommendedSerializerSettings()
     .UseSqlServerStorage(hangfireConnectionString));
 builder.Services.AddHangfireServer();
+RecurringJob.AddOrUpdate<IRssDiscoveryService>(
+    "rss-discovery",
+    service => service.DiscoverAsync(CancellationToken.None),
+    "*/30 * * * *");
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
