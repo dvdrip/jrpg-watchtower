@@ -23,5 +23,9 @@ RecurringJob.AddOrUpdate<INewsProcessingService>(
     "news-processing",
     service => service.ProcessPendingAsync(CancellationToken.None),
     "*/10 * * * *");
+RecurringJob.AddOrUpdate<IPublishingProcessor>(
+    "substack-publishing",
+    service => service.ProcessPendingAsync(CancellationToken.None),
+    "*/15 * * * *");
 var host = builder.Build();
 host.Run();
