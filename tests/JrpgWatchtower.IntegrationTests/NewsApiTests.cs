@@ -85,7 +85,56 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
         Assert.Equal(titles.Length, page.GetProperty("totalCount").GetInt32());
     }
 
+    [Fact]
+    public async Task List_CanShowOnlyWatchlistNews()
+    {
+        var fromGameFeed = News("Hotfix #36 Now Live!");
+        fromGameFeed.Sources = [new() { NewsSource = Source("Baldur's Gate 3 (Steam)"), SourceUrl = "https://a.example" }];
+        await Fixture.SeedAsync(
+            new WatchlistEntry { Game = new Game { Title = "Baldur's Gate 3" } },
+            new WatchlistEntry
+            {
+                Franchise = new Franchise { Name = "Final Fantasy" },
+                Aliases = [new() { Alias = "FF" }],
+                ExcludedTopics = [new() { Topic = "mobile" }]
+            },
+            new WatchlistEntry { Game = new Game { Title = "100%_[x]" } },
+            new WatchlistEntry { Game = new Game { Title = "Wizardry" }, IsActive = false },
+            fromGameFeed,
+            News("BALDUR’S GATE 3: new patch"),
+            News("New final fantasy announced"),
+            News("(FF) sale"),
+            News("Final Fantasy mobile game shuts down"),
+            News("Final Fantasy automobile revealed"),
+            News("Special offer on staff picks"),
+            News("100%_[x] review"),
+            News("1000 xx review"),
+            News("Wizardry returns"));
+
+        var watched = await GetAsync($"{Url}?watchlistOnly=true");
+        var everything = await GetAsync($"{Url}?watchlistOnly=false");
+
+        Assert.Equal(
+            Sorted(
+                "Hotfix #36 Now Live!", "BALDUR’S GATE 3: new patch", "New final fantasy announced", "(FF) sale",
+                "Final Fantasy automobile revealed", "100%_[x] review"),
+            Sorted([.. Strings(watched.GetProperty("items"), "title")]));
+        Assert.Equal(6, watched.GetProperty("totalCount").GetInt32());
+        Assert.Equal(10, everything.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task List_ShowsNoWatchlistNewsWhenTheWatchlistIsEmpty()
+    {
+        await Fixture.SeedAsync(News("Story"));
+
+        var page = await GetAsync($"{Url}?watchlistOnly=true");
+
+        Assert.Equal(0, page.GetProperty("totalCount").GetInt32());
+    }
+
     [Theory]
+    [InlineData("watchlistOnly=maybe")]
     [InlineData("page=0")]
     [InlineData("page=-1")]
     [InlineData("page=abc")]

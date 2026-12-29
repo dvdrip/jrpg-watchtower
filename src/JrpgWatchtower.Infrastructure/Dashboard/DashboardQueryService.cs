@@ -77,6 +77,11 @@ public sealed class DashboardQueryService(
             items = items.Where(item => item.Title.Contains(search));
         }
 
+        if (query.WatchlistOnly == true)
+        {
+            items = OnWatchlist(items);
+        }
+
         var page = await ToPageAsync(
             // A missing or future publish date falls back to when the story was found.
             items
@@ -100,6 +105,35 @@ public sealed class DashboardQueryService(
         {
             Items = page.Items.Select(item => item with { SourceNames = DistinctNames(item.SourceNames) }).ToArray()
         };
+    }
+
+    // Matches names as whole words, so the alias "FF" does not match "offer". Source names count
+    // too, because a game's own feed often leaves its name out of the title.
+    private IQueryable<NewsItem> OnWatchlist(IQueryable<NewsItem> items)
+    {
+        var entries = dbContext.WatchlistEntries.Where(entry => entry.IsActive);
+        var patterns = entries
+            .Select(entry => new { EntryId = entry.Id, Text = entry.Game != null ? entry.Game.Title : entry.Franchise!.Name, IsExcluded = false })
+            .Concat(entries.SelectMany(entry => entry.Aliases, (entry, alias) => new { EntryId = entry.Id, Text = alias.Alias, IsExcluded = false }))
+            .Concat(entries.SelectMany(entry => entry.ExcludedTopics, (entry, topic) => new { EntryId = entry.Id, Text = topic.Topic, IsExcluded = true }))
+            .Select(term => new
+            {
+                term.EntryId,
+                term.IsExcluded,
+                Like = "%[^a-z0-9]"
+                    + term.Text.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]").Replace("’", "'")
+                    + "[^a-z0-9]%"
+            });
+
+        return items.Where(item => patterns.Any(name =>
+            !name.IsExcluded
+            && (EF.Functions.Like(" " + item.Title.Replace("’", "'") + " ", name.Like)
+                || item.Sources.Any(source =>
+                    EF.Functions.Like(" " + source.NewsSource.Name.Replace("’", "'") + " ", name.Like)))
+            && !patterns.Any(topic =>
+                topic.IsExcluded
+                && topic.EntryId == name.EntryId
+                && EF.Functions.Like(" " + item.Title.Replace("’", "'") + " ", topic.Like))));
     }
 
     public async Task<NewsDetailDto?> GetNewsItemAsync(Guid id, CancellationToken cancellationToken = default)
