@@ -1,0 +1,59 @@
+name: Release
+
+# Push a tag such as v0.5.0 to publish a GitHub release.
+# Run it by hand to build the same packages without releasing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/JrpgWatchtower.UnitTests -c Release
+      - run: |
+          dotnet publish src/JrpgWatchtower.Api -c Release -o out/api
+          dotnet publish src/JrpgWatchtower.Worker -c Release -o out/worker
+      - name: Build the dashboard
+        working-directory: src/JrpgWatchtower.Web
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+            npm run build
+            cp -r dist ../../out/web
+          fi
+      - run: |
+          mkdir packages
+          cd out
+          for part in *; do (cd "$part" && zip -qr "../../packages/jrpg-watchtower-$part.zip" .); done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name packages --dir packages
+      - run: gh release create "$TAG" packages/*.zip --verify-tag --generate-notes
