@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
@@ -182,6 +183,62 @@ public class NewsProcessingServiceTests : PipelineTest
             context.ProcessingJobs.Select(job => job.ErrorMessage).SingleAsync()));
         Assert.False(await QueryAsync(context => context.Articles.AnyAsync()));
     }
+
+    public static TheoryData<string> TransientFailures => ["429", "500", "503", "network", "timeout"];
+
+    [SqlTheory]
+    [MemberData(nameof(TransientFailures))]
+    public async Task TransientFailureIsRetriedByTheNextRun(string failure)
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.OnEvaluate = () => throw Failure(failure);
+        await RunAsync();
+        Assert.Equal(ProcessingStatus.EditorialEvaluation, (await LoadAsync(item.Id)).ProcessingStatus);
+
+        ai.OnEvaluate = null;
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task TransientFailuresAreLimitedAndDoNotUseUpOtherItems()
+    {
+        var first = await SeedItemAsync(ProcessingStatus.Discovered);
+        var second = NewsItem(ProcessingStatus.Discovered);
+        second.DiscoveredAt = first.DiscoveredAt.AddMinutes(1);
+        await SeedAsync(second);
+        ai.OnClassify = () => throw Failure("503");
+
+        for (var run = 0; run < 4; run++)
+        {
+            await RunAsync();
+        }
+
+        Assert.Equal(ProcessingStatus.Discovered, (await LoadAsync(first.Id)).ProcessingStatus);
+        await RunAsync();
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(first.Id)).ProcessingStatus);
+        Assert.Equal(5, await QueryAsync(context => context.ProcessingJobs.CountAsync()));
+        Assert.Equal(ProcessingStatus.Discovered, (await LoadAsync(second.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task PermanentFailureIsNotRetried()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.OnClassify = () => throw Failure("401");
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    private static Exception Failure(string kind) => kind switch
+    {
+        "network" => new HttpRequestException("connection refused"),
+        "timeout" => new TaskCanceledException("timeout"),
+        _ => new HttpRequestException("failed", null, (HttpStatusCode)int.Parse(kind))
+    };
 
     [SqlFact]
     public async Task ShutdownCancelsTheJobAndTheNextRunFinishesTheItem()
