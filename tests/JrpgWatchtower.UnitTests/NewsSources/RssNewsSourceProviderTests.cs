@@ -54,6 +54,29 @@ public class RssNewsSourceProviderTests
         Assert.Equal(1, handler.Attempts);
     }
 
+    [Fact]
+    public async Task RetrieveAsync_KeepsAnItemWithAnUnreadableDate()
+    {
+        var feed = Feed.Replace(
+            "</item>",
+            """
+            <pubDate>sometime soon</pubDate></item>
+            <item><title>Dated</title><link>https://a.test/dated</link>
+            <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate></item>
+            """);
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(feed)
+        });
+
+        var items = await RetrieveAsync(handler, CancellationToken.None);
+
+        Assert.Collection(
+            items,
+            item => Assert.Null(item.PublishedAt),
+            item => Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), item.PublishedAt));
+    }
+
     private static Task<IReadOnlyCollection<Application.DTOs.DiscoveredNewsDto>> RetrieveAsync(
         StubHandler handler,
         CancellationToken cancellationToken) =>
