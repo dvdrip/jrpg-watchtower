@@ -25,6 +25,16 @@ public static class SourceUrl
             throw new ArgumentException("The source URL must be an absolute HTTP(S) URL.", nameof(url));
         }
 
+        string host;
+        try
+        {
+            host = uri.IdnHost.ToLowerInvariant();
+        }
+        catch (UriFormatException exception)
+        {
+            throw new ArgumentException("The source URL has an invalid host.", nameof(url), exception);
+        }
+
         var path = uri.AbsolutePath.TrimEnd('/');
         if (string.IsNullOrEmpty(path))
         {
@@ -40,9 +50,34 @@ public static class SourceUrl
                 : pair[0]);
 
         var query = string.Join("&", queryPairs);
-        var host = uri.IdnHost.ToLowerInvariant();
         var port = uri.IsDefaultPort ? string.Empty : $":{uri.Port.ToString(CultureInfo.InvariantCulture)}";
         return $"{uri.Scheme}://{host}{port}{path}{(query.Length > 0 ? $"?{query}" : "")}";
+    }
+
+    public static bool IsWithinSite(string url, string websiteUrl)
+    {
+        if (!TryNormalize(url, out var normalizedUrl) || !TryNormalize(websiteUrl, out var normalizedSite))
+        {
+            return false;
+        }
+
+        var page = new Uri(normalizedUrl);
+        var site = new Uri(normalizedSite);
+        if (page.IdnHost != site.IdnHost)
+        {
+            return false;
+        }
+
+        var sitePath = Uri.UnescapeDataString(site.AbsolutePath).TrimEnd('/');
+        if (sitePath.Length == 0)
+        {
+            return true;
+        }
+
+        // Some servers resolve escaped dot segments after matching the path.
+        var pagePath = Uri.UnescapeDataString(page.AbsolutePath).Replace('\\', '/');
+        return !pagePath.Split('/').Contains("..") &&
+               (pagePath + "/").StartsWith(sitePath + "/", StringComparison.Ordinal);
     }
 
     public static bool TryNormalize(string? url, out string normalizedUrl)

@@ -93,6 +93,7 @@ The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS 
 - `IsActive = true`
 - a valid `FeedUrl`
 - `ReliabilityLevel` set according to the source
+- `WebsiteUrl` set to the part of the site the source controls, such as `https://videos.example/@studio` on a shared host. The path is case-sensitive, and only pages below it count as that source
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
 
