@@ -4,6 +4,7 @@ using JrpgWatchtower.Application.Services;
 using JrpgWatchtower.Infrastructure.AI;
 using JrpgWatchtower.Infrastructure.NewsSources;
 using JrpgWatchtower.Infrastructure.Persistence;
+using JrpgWatchtower.Infrastructure.Publishing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,10 @@ public static class DependencyInjection
         services.AddScoped<IArticleWritingService, OpenAiArticleWritingService>();
         services.AddScoped<ArticleWritingPipeline>();
         services.AddScoped<INewsProcessingService, NewsProcessingService>();
+        services.AddOptions<SubstackPublishingOptions>()
+            .Bind(configuration.GetSection(SubstackPublishingOptions.SectionName));
+        services.AddScoped<IArticlePublishingService, SubstackPublishingService>();
+        services.AddScoped<IPublishingProcessor, PublishingProcessor>();
 
         return services;
     }
