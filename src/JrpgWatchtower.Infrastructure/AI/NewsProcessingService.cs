@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
@@ -23,6 +24,9 @@ public sealed class NewsProcessingService(
     ILogger<NewsProcessingService> logger) : INewsProcessingService
 {
     public const int MaxInterruptions = 3;
+    public const int MaxTransientFailures = 5;
+
+    private const string TransientFailurePrefix = "OpenAI was temporarily unavailable: ";
 
     // Runs never overlap, so anything past Discovered was left behind by an interrupted run.
     private static readonly ProcessingStatus[] UnfinishedStatuses =
@@ -68,11 +72,16 @@ public sealed class NewsProcessingService(
         {
             cancellationToken.ThrowIfCancellationRequested();
             dbContext.ChangeTracker.Clear();
-            await ProcessItemAsync(itemId, watchlistEntries, newsSources, cancellationToken);
+            if (!await ProcessItemAsync(itemId, watchlistEntries, newsSources, cancellationToken))
+            {
+                // Don't use up the other items' attempts while OpenAI is down.
+                return;
+            }
         }
     }
 
-    private async Task ProcessItemAsync(
+    // Returns false when OpenAI was temporarily unavailable.
+    private async Task<bool> ProcessItemAsync(
         Guid itemId,
         IReadOnlyCollection<WatchlistEntry> watchlistEntries,
         IReadOnlyCollection<NewsSource> newsSources,
@@ -83,7 +92,7 @@ public sealed class NewsProcessingService(
             .SingleAsync(newsItem => newsItem.Id == itemId, cancellationToken);
         if (!await RecoverInterruptedJobsAsync(item, cancellationToken))
         {
-            return;
+            return true;
         }
 
         var job = new ProcessingJob
@@ -104,11 +113,33 @@ public sealed class NewsProcessingService(
             job.Status = ProcessingJobStatus.Succeeded;
             job.CompletedAt = DateTimeOffset.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await FinishUnsuccessfulJobAsync(item.Id, job.Id, ProcessingJobStatus.Cancelled, null);
+            await FinishUnsuccessfulJobAsync(item.Id, job.Id, ProcessingJobStatus.Cancelled, null, itemFailed: false);
             throw;
+        }
+        catch (Exception exception) when (IsTransient(exception))
+        {
+            var failures = 1 + await dbContext.ProcessingJobs.CountAsync(
+                previous => previous.NewsItemId == item.Id &&
+                            previous.Status == ProcessingJobStatus.Failed &&
+                            previous.ErrorMessage!.StartsWith(TransientFailurePrefix),
+                cancellationToken);
+            logger.LogWarning(
+                exception,
+                "OpenAI was unavailable for item {NewsItemId} ({Failures} of {MaxFailures})",
+                item.Id,
+                failures,
+                MaxTransientFailures);
+            await FinishUnsuccessfulJobAsync(
+                item.Id,
+                job.Id,
+                ProcessingJobStatus.Failed,
+                TransientFailurePrefix + exception.Message,
+                itemFailed: failures >= MaxTransientFailures);
+            return false;
         }
         catch (Exception exception)
         {
@@ -117,9 +148,20 @@ public sealed class NewsProcessingService(
                 item.Id,
                 job.Id,
                 ProcessingJobStatus.Failed,
-                exception.Message[..Math.Min(exception.Message.Length, 4000)]);
+                exception.Message,
+                itemFailed: true);
+            return true;
         }
     }
+
+    private static bool IsTransient(Exception exception) => exception switch
+    {
+        TaskCanceledException => true,
+        HttpRequestException { StatusCode: null } => true,
+        HttpRequestException { StatusCode: { } status } =>
+            status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500,
+        _ => false
+    };
 
     // Returns false once the item has been interrupted too often and is marked as failed.
     private async Task<bool> RecoverInterruptedJobsAsync(NewsItem item, CancellationToken cancellationToken)
@@ -167,7 +209,8 @@ public sealed class NewsProcessingService(
         Guid itemId,
         Guid jobId,
         ProcessingJobStatus status,
-        string? error)
+        string? error,
+        bool itemFailed)
     {
         // Entities that failed to save are still tracked and would fail this save too.
         dbContext.ChangeTracker.Clear();
@@ -175,8 +218,8 @@ public sealed class NewsProcessingService(
         var job = await dbContext.ProcessingJobs.SingleAsync(item => item.Id == jobId, CancellationToken.None);
         job.Status = status;
         job.CompletedAt = DateTimeOffset.UtcNow;
-        job.ErrorMessage = error;
-        if (status == ProcessingJobStatus.Failed)
+        job.ErrorMessage = error?[..Math.Min(error.Length, 4000)];
+        if (itemFailed)
         {
             var item = await dbContext.NewsItems.SingleAsync(newsItem => newsItem.Id == itemId, CancellationToken.None);
             item.ProcessingStatus = ProcessingStatus.Failed;
