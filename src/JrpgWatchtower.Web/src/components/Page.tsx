@@ -10,7 +10,7 @@ interface PageProps {
 export function Page({ title, before, actions, children }: PageProps) {
   return (
     <>
-      <title>{`${title} · JRPG Watchtower`}</title>
+      <title>{`${title} · Tavern Board`}</title>
       {before}
       <header className="page-header">
         <h1 id="page-title" tabIndex={-1}>
