@@ -28,6 +28,10 @@ updates:
       web:
         patterns: ["*"]
         update-types: [minor, patch]
+    # The types follow the Node version, so they move to a new major together with it.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

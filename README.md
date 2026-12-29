@@ -37,6 +37,7 @@ Set `ConnectionStrings:JrpgWatchtower` if you don't use the default LocalDB. The
 
 ```powershell
 dotnet tool restore
+dotnet restore
 dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
 ```
 
