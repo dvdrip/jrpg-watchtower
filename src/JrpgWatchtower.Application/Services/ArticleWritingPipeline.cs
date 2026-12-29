@@ -45,14 +45,24 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
             .Where(source => citedUrls.Contains(SourceUrl.Normalize(source.Url)))
             .ToArray();
 
-        var response = await writer.WriteAsync(
-            new VerifiedArticleWritingRequest(
-                new ArticleWritingRequest(originalTitle, research.Summary, confirmedClaims, verifiedSources)),
-            cancellationToken);
+        var request = new ArticleWritingRequest(originalTitle, research.Summary, confirmedClaims, verifiedSources);
+        try
+        {
+            return await WriteAsync(request, cancellationToken);
+        }
+        catch (ArticleLinkException exception)
+        {
+            return await WriteAsync(request with { PreviousRejection = exception.Message }, cancellationToken);
+        }
+    }
 
+    private async Task<ArticleWritingResponse> WriteAsync(
+        ArticleWritingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await writer.WriteAsync(new VerifiedArticleWritingRequest(request), cancellationToken);
         AiResponseValidator.ValidateArticleWritingResponse(response);
-        ArticleLinkPolicy.EnsureOnlyVerifiedLinks(response, verifiedSources);
-
+        ArticleLinkPolicy.EnsureOnlyVerifiedLinks(response, request.Sources);
         return response;
     }
 }

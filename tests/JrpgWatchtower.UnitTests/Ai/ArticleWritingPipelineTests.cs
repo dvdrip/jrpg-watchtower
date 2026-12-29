@@ -78,6 +78,41 @@ public class ArticleWritingPipelineTests
     }
 
     [Fact]
+    public async Task GenerateAsync_AsksOnceMoreWhenTheLinksAreRejected()
+    {
+        var writer = new StubArticleWriter { ExtraText = attempt => attempt == 1 ? " Famitsu.com reported it." : "" };
+
+        var article = await GenerateAsync(writer);
+
+        Assert.DoesNotContain("Famitsu.com", article.BodyMarkdown);
+        Assert.Equal(2, writer.Attempts);
+        Assert.Contains("Famitsu.com", writer.Request!.Content.PreviousRejection);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_FailsWhenTheSecondDraftIsRejectedToo()
+    {
+        var writer = new StubArticleWriter { ExtraText = _ => " Famitsu.com reported it." };
+
+        await Assert.ThrowsAsync<ArticleLinkException>(() => GenerateAsync(writer));
+
+        Assert.Equal(2, writer.Attempts);
+    }
+
+    private static Task<ArticleWritingResponse> GenerateAsync(StubArticleWriter writer)
+    {
+        const string url = "https://publisher.example/announcement";
+        return new ArticleWritingPipeline(writer).GenerateAsync(
+            "Announcement",
+            Research(url, isRumor: false),
+            [new TrustedSourceDto(url, ReliabilityLevel.Official, true, false)],
+            Editorial(),
+            90,
+            70,
+            65);
+    }
+
+    [Fact]
     public async Task GenerateAsync_RejectsASubtitleThatDoesNotFitItsColumn()
     {
         const string url = "https://publisher.example/announcement";
@@ -112,6 +147,8 @@ public class ArticleWritingPipelineTests
     private sealed class StubArticleWriter : IArticleWritingService
     {
         public string? Subtitle { get; init; }
+        public Func<int, string> ExtraText { get; init; } = _ => string.Empty;
+        public int Attempts { get; private set; }
         public bool WasCalled { get; private set; }
         public VerifiedArticleWritingRequest? Request { get; private set; }
 
@@ -120,12 +157,13 @@ public class ArticleWritingPipelineTests
             CancellationToken cancellationToken = default)
         {
             WasCalled = true;
+            Attempts++;
             Request = request;
             var sourceUrl = request.Content.Sources.First().Url;
             return Task.FromResult(new ArticleWritingResponse(
                 "A new JRPG announced",
                 Subtitle,
-                $"The publisher made an announcement. [Source]({sourceUrl})",
+                $"The publisher made an announcement. [Source]({sourceUrl}){ExtraText(Attempts)}",
                 "test-writer"));
         }
     }

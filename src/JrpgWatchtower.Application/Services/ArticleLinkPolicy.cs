@@ -40,7 +40,7 @@ public static partial class ArticleLinkPolicy
         Check(article.Subtitle ?? string.Empty, allowedUrls);
         if (!Check(article.BodyMarkdown, allowedUrls))
         {
-            throw new InvalidOperationException("The generated article does not link to a verified source.");
+            throw new ArticleLinkException("The generated article does not link to a verified source.");
         }
     }
 
@@ -55,7 +55,7 @@ public static partial class ArticleLinkPolicy
             switch (node)
             {
                 case HtmlBlock or HtmlInline:
-                    throw new InvalidOperationException("The generated article contains raw HTML.");
+                    throw new ArticleLinkException("The generated article contains raw HTML.");
                 case LinkInline link:
                     EnsureAllowed(link.Url, allowedUrls);
                     hasLink |= !link.IsImage;
@@ -199,7 +199,7 @@ public static partial class ArticleLinkPolicy
         }
     }
 
-    private static InvalidOperationException Unverified(string? url) =>
+    private static ArticleLinkException Unverified(string? url) =>
         new($"The generated article links to an unverified URL: {url}");
 
     [GeneratedRegex(@"[a-z][a-z0-9+.-]*://[^\s<>\[\]""`]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

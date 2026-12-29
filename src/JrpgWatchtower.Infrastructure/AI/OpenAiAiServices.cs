@@ -169,7 +169,7 @@ public sealed class OpenAiArticleWritingService(OpenAiResponsesClient client) : 
         CancellationToken cancellationToken = default)
     {
         var output = await client.GenerateStructuredAsync<ArticleTextOutput>(
-            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
+            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Write links only as Markdown links to the URLs in Sources. Outside those link targets, never write a web address, email address or domain name: write Famitsu, not Famitsu.com. Do not use HTML or put links in the title or subtitle. If PreviousRejection is set, it says why an earlier draft was refused; avoid that problem. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
             JsonSerializer.Serialize(request.Content),
             "article_draft",
             Schema,

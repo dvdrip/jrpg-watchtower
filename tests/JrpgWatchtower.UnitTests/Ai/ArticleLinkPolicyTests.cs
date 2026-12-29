@@ -79,7 +79,7 @@ public class ArticleLinkPolicyTests
     {
         var body = $"[Source](<{Url}>)\n\n{addition}";
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<ArticleLinkException>(
             () => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(Article(body), [Source]));
     }
 
@@ -88,7 +88,7 @@ public class ArticleLinkPolicyTests
     [InlineData("![only an image](<https://publisher.example/news_(jp)?id=1>)")]
     public void RequiresALinkToAVerifiedSource(string body)
     {
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<ArticleLinkException>(
             () => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(Article(body), [Source]));
     }
 
@@ -97,9 +97,9 @@ public class ArticleLinkPolicyTests
     {
         var article = Article($"[Source](<{Url}>)");
 
-        Assert.Throws<InvalidOperationException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
+        Assert.Throws<ArticleLinkException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
             article with { Title = "<b>Title</b>" }, [Source]));
-        Assert.Throws<InvalidOperationException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
+        Assert.Throws<ArticleLinkException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
             article with { Subtitle = "https://evil.example/" }, [Source]));
     }
 
