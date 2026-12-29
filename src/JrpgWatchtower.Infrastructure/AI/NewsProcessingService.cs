@@ -378,16 +378,17 @@ public sealed class NewsProcessingService(
                                  website.IdnHost.Equals(host, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(source => source.ReliabilityLevel)
                 .FirstOrDefault();
-            var matchingItemSource = item.Sources.FirstOrDefault(source =>
-                NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl)
-                    .Equals(normalizedUrl, StringComparison.OrdinalIgnoreCase));
+            var matchingItemSources = item.Sources
+                .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl)
+                    .Equals(normalizedUrl, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
 
             return new TrustedSourceDto(
                 researchSource.Url,
                 configuredSource?.ReliabilityLevel ?? ReliabilityLevel.Low,
-                matchingItemSource?.IsPrimarySource == true ||
+                matchingItemSources.Any(source => source.IsPrimarySource) ||
                     configuredSource?.ReliabilityLevel == ReliabilityLevel.Official,
-                matchingItemSource?.IsIndependentConfirmation == true);
+                matchingItemSources.Any(source => source.IsIndependentConfirmation));
         }).ToArray();
     }
 }

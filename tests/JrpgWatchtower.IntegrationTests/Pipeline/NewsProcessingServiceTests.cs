@@ -150,6 +150,49 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
     }
 
+    [SqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UrlIsPrimaryWhenAnyOfItsFeedsIsPrimary(bool primaryFirst)
+    {
+        var item = NewsItem(ProcessingStatus.Discovered);
+        item.OriginalUrl = "https://syndicated.test/story";
+        for (var index = 0; index < 2; index++)
+        {
+            item.Sources.Add(new NewsItemSource
+            {
+                Id = Guid.Parse($"00000000-0000-0000-0000-00000000000{index + 1}"),
+                NewsSource = new NewsSource { Name = $"Feed {index}", WebsiteUrl = $"https://feed-{index}.test" },
+                SourceUrl = item.OriginalUrl,
+                IsPrimarySource = index == 0 == primaryFirst
+            });
+        }
+
+        await SeedAsync(
+            item,
+            new WatchlistEntry { Game = new Game { Title = "Game" }, IsActive = true },
+            new NewsSource
+            {
+                Name = "Publisher",
+                WebsiteUrl = "https://publisher.test",
+                ReliabilityLevel = ReliabilityLevel.Official
+            });
+        const string official = "https://publisher.test/news";
+        ai.ChangeResearch = research => research with
+        {
+            Claims = [new ResearchClaimDto("Claim", true, [official, item.OriginalUrl])],
+            Sources =
+            [
+                new ResearchSourceDto(official, "Official", null) { FoundBySearch = true },
+                new ResearchSourceDto(item.OriginalUrl, "Story", null)
+            ]
+        };
+
+        await RunAsync();
+
+        Assert.Equal([official, item.OriginalUrl], ai.WriterSources);
+    }
+
     [SqlFact]
     public async Task SearchEvidenceSurvivesAnInterruption()
     {
@@ -310,6 +353,8 @@ public class NewsProcessingServiceTests : PipelineTest
         public Action? OnClassify { get; set; }
         public Action? OnEvaluate { get; set; }
         public ResearchSourceDto? Source { get; set; }
+        public Func<StoryResearchResponse, StoryResearchResponse> ChangeResearch { get; set; } = research => research;
+        public string[] WriterSources { get; private set; } = [];
         public string ExtraBody { get; set; } = string.Empty;
         public Func<string, string> WritingModel { get; set; } = _ => "stub";
         public string Summary { get; set; } = "Summary";
@@ -338,7 +383,7 @@ public class NewsProcessingServiceTests : PipelineTest
         {
             Researched++;
             var research = Research(Source?.Url ?? request.OriginalUrl) with { Summary = Summary };
-            return Task.FromResult(Source is null ? research : research with { Sources = [Source] });
+            return Task.FromResult(ChangeResearch(Source is null ? research : research with { Sources = [Source] }));
         }
 
         public Task<EditorialEvaluationResponse> EvaluateAsync(
@@ -352,6 +397,7 @@ public class NewsProcessingServiceTests : PipelineTest
             VerifiedArticleWritingRequest request, CancellationToken cancellationToken)
         {
             Written++;
+            WriterSources = request.Content.Sources.Select(source => source.Url).ToArray();
             return Task.FromResult(new ArticleWritingResponse(
                 "Article",
                 null,
