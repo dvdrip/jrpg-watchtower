@@ -133,6 +133,11 @@ a:hover {
   color: var(--muted);
 }
 
+/* Grows from 100% at 1600px wide to 125% at 2560px. */
+html {
+  font-size: clamp(100%, 58.33% + 0.4167vw, 125%);
+}
+
 .shell {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
@@ -230,7 +235,8 @@ a:hover {
 
 main {
   width: 100%;
-  max-width: 96rem;
+  max-width: 120rem;
+  margin-inline: auto;
   padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
 }
 
