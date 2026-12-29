@@ -96,11 +96,11 @@ public class VerificationPolicyTests
         Assert.Equal(expected, decision.Status);
     }
 
-    [Fact]
-    public void Evaluate_DoesNotMixUpUrlsThatDifferInTheirQuery()
+    [Theory]
+    [InlineData("https://publisher.example/news?id=1", "https://publisher.example/news?id=2")]
+    [InlineData("https://publisher.example/News/A", "https://publisher.example/news/a")]
+    public void Evaluate_DoesNotMixUpSimilarUrls(string real, string invented)
     {
-        const string real = "https://publisher.example/news?id=1";
-        const string invented = "https://publisher.example/news?id=2";
         var research = Research([invented], [new(real, "Real", null), new(invented, "Invented", null)]);
 
         var decision = VerificationPolicy.Evaluate(
