@@ -13,7 +13,7 @@ RSS discovery, AI verification and writing, Substack publishing and the dashboar
 - Publishing to a live Substack account
 - The release workflow on GitHub
 
-**Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready.
+**Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready. Articles already waiting are published too, so check them before you set it.
 
 Report security problems through [GitHub's private form](https://github.com/dvdrip/jrpg-watchtower/security/advisories/new), not in a public issue.
 
