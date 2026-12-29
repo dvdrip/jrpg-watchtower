@@ -114,8 +114,18 @@ function useRefresh(key: QueryKey) {
   };
 }
 
-export function useSaveWatchlistEntry() {
+// The "My games" news filter depends on the watchlist.
+function useRefreshWatchlist() {
+  const client = useQueryClient();
   const refresh = useRefresh(WATCHLIST_KEY);
+  return () => {
+    void client.invalidateQueries({ queryKey: ['news', 'list'] });
+    return refresh();
+  };
+}
+
+export function useSaveWatchlistEntry() {
+  const refresh = useRefreshWatchlist();
   return useMutation({
     mutationFn: (input: { id: string; body: WatchlistUpdate } | { id?: undefined; body: WatchlistCreate }) =>
       input.id === undefined
@@ -126,7 +136,7 @@ export function useSaveWatchlistEntry() {
 }
 
 export function useRemoveWatchlistEntry() {
-  const refresh = useRefresh(WATCHLIST_KEY);
+  const refresh = useRefreshWatchlist();
   return useMutation({
     mutationFn: (id: string) => request<undefined>(idPath('/watchlist', id), { method: 'DELETE' }),
     onSuccess: refresh,

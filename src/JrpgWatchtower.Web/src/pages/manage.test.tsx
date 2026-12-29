@@ -43,6 +43,22 @@ describe('Watchlist', () => {
     return { ...app, dialog: within(screen.getByRole('dialog', { name: 'Add entry' })) };
   }
 
+  it('refreshes the news list after a change', async () => {
+    server.use(
+      http.get('/api/news', () => HttpResponse.json(data.paged(entries.length > 1 ? [data.newsItem] : []))),
+    );
+    const { user } = renderApp('/news?watchlistOnly=true');
+    await user.click(await screen.findByRole('link', { name: 'watchlist' }));
+    await screen.findByText('Suikoden');
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    await user.type(screen.getByLabelText('Name'), 'Ys');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Ys added.');
+    await user.click(screen.getByRole('link', { name: 'News' }));
+    await user.click(await screen.findByLabelText('My games only'));
+    expect(await screen.findByText('1–1 of 1 news items')).toBeInTheDocument();
+  });
+
   it('adds an entry', async () => {
     const { user, dialog } = await openAdd();
     await user.type(dialog.getByLabelText('Name'), '  Ys  ');

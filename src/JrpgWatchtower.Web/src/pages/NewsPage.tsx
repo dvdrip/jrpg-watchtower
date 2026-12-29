@@ -93,7 +93,8 @@ export function NewsPage() {
         filteredHint={
           filters.watchlistOnly && (
             <>
-              My games shows news that names something on your <Link to="/watchlist">watchlist</Link>.
+              My games only shows news that matches an active entry on your{' '}
+              <Link to="/watchlist">watchlist</Link>.
             </>
           )
         }
