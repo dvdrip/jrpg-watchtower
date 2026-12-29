@@ -12,6 +12,16 @@ namespace JrpgWatchtower.IntegrationTests;
 
 public class PlatformTests(ApiFixture fixture) : ApiTestBase(fixture)
 {
+    [Theory]
+    [InlineData("/api/health")]
+    [InlineData("/api/unknown")]
+    public async Task Responses_CannotBeFramed(string path)
+    {
+        using var response = await Client.GetAsync(path);
+
+        Assert.Equal("frame-ancestors 'none'", Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
+    }
+
     [Fact]
     public async Task Summary_CountsEverythingAndIncludesEmptyStatuses()
     {

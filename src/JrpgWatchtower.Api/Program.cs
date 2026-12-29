@@ -24,6 +24,16 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.Use((context, next) =>
+{
+    // Set late because the exception handler clears headers.
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
