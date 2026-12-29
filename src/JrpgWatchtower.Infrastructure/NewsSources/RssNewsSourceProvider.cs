@@ -69,6 +69,7 @@ public sealed class RssNewsSourceProvider(
             }
             catch (Exception exception) when (
                 attempt < 3 &&
+                !cancellationToken.IsCancellationRequested &&
                 exception is HttpRequestException or TaskCanceledException)
             {
                 var delay = TimeSpan.FromSeconds(attempt * 2);

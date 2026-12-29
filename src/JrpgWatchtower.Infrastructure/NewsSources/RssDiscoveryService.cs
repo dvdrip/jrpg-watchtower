@@ -91,6 +91,7 @@ public sealed class RssDiscoveryService(
                 source.LastCheckedAt = DateTimeOffset.UtcNow;
             }
             catch (Exception exception) when (
+                !cancellationToken.IsCancellationRequested &&
                 exception is HttpRequestException or
                 TaskCanceledException or
                 XmlException or

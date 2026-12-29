@@ -13,6 +13,16 @@ public class NewsMetadataNormalizerTests
         Assert.Equal(expected, NewsMetadataNormalizer.NormalizeUrl(input));
     }
 
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html,x")]
+    [InlineData("ftp://example.com/story")]
+    [InlineData("/story")]
+    public void NormalizeUrl_RejectsAnythingButHttp(string input)
+    {
+        Assert.Throws<ArgumentException>(() => NewsMetadataNormalizer.NormalizeUrl(input));
+    }
+
     [Fact]
     public void ComputeContentHash_IsStableForEquivalentWhitespace()
     {
