@@ -37,8 +37,13 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthorization();
 
 app.MapControllers();
+// Dashboard routes load the built app from wwwroot. Unknown API paths stay 404.
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api(/|$)))}", "index.html");
 
 app.Run();

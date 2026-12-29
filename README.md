@@ -22,7 +22,7 @@ The foundation is implemented:
 - `src/JrpgWatchtower.Core` - domain entities and enums
 - `src/JrpgWatchtower.Infrastructure` - EF Core and external integrations
 - `src/JrpgWatchtower.Worker` - background jobs
-- `src/JrpgWatchtower.Web` - React dashboard (planned)
+- `src/JrpgWatchtower.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docs/` - architecture and roadmap
 
@@ -38,11 +38,29 @@ Configure `ConnectionStrings:JrpgWatchtower` with SQL Server or LocalDB before a
 dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
 ```
 
+## Run the dashboard
+
+Start the API, then in another terminal:
+
+```powershell
+cd src/JrpgWatchtower.Web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The dashboard is optional: the worker runs without it.
+
+Release builds include the dashboard in the API's `wwwroot` folder, so the API serves both. The API has no sign-in and only answers on localhost. Don't expose it to a network.
+
 ## Test
 
 ```powershell
 dotnet test JrpgWatchtower.sln
 ```
+
+The integration tests use LocalDB, or the server in `JRPG_TEST_CONNECTION`. They create and drop their own databases.
+
+For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/JrpgWatchtower.Web`.
 
 ## RSS discovery
 
