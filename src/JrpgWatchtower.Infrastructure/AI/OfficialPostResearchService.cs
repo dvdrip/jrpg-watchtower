@@ -89,17 +89,40 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
 
     private static string[] SplitSentences(string? text)
     {
-        var sentences = SentenceEnd().Split(text ?? string.Empty)
+        text ??= string.Empty;
+        var sentences = new List<string>();
+        var sentenceStart = 0;
+        var paragraphStart = 0;
+        foreach (Match end in SentenceEnd().Matches(text))
+        {
+            var isParagraph = end.Groups["paragraph"].Success;
+            if (!isParagraph && IsInsideQuote(text.AsSpan(paragraphStart, end.Index - paragraphStart)))
+            {
+                continue;
+            }
+
+            sentences.Add(text[sentenceStart..end.Index]);
+            sentenceStart = end.Index + end.Length;
+            paragraphStart = isParagraph ? sentenceStart : paragraphStart;
+        }
+
+        // Half a sentence can say the opposite of the whole one.
+        if (text.Length < MaxStoredLength)
+        {
+            sentences.Add(text[sentenceStart..]);
+        }
+
+        return sentences
             .Select(sentence => sentence.Trim())
             .Where(sentence => sentence.Any(char.IsLetterOrDigit))
             .ToArray();
-
-        // Half a sentence can say the opposite of the whole one.
-        return text?.Length >= MaxStoredLength ? sentences[..Math.Max(0, sentences.Length - 1)] : sentences;
     }
+
+    private static bool IsInsideQuote(ReadOnlySpan<char> before) =>
+        before.Count('"') % 2 == 1 || before.Count('“') > before.Count('”');
 
     // Feeds often drop the line break between paragraphs, as in "until May.Next week". Leaving two sentences
     // together is harmless, but cutting one at "vs. Sin", "Nov. 12", a wrapped line or the end of a quote could change what it says.
-    [GeneratedRegex("""\n\s*\n|(?<=[.!?…])(?<!\b(?:[Vv]s|Mr|Mrs|Ms|Dr|Jr|Sr|St|No|Vol|Ver|Inc|Ltd|Co|Corp|\p{Lu})\.)\s+(?![\p{Ll}\d])|(?<=\p{Ll}{3}[.!?…]+)(?=\p{Lu})""")]
+    [GeneratedRegex("""(?<paragraph>(?<!:\s*)\n\s*\n)|(?<=[.!?…])(?<!\b(?:[Vv]s|Mr|Mrs|Ms|Dr|Jr|Sr|St|No|Vol|Ver|Inc|Ltd|Co|Corp|\p{L})\.)\s+(?![\s\p{Ll}\d])|(?<=\p{Ll}{3}[.!?…]+)(?=\p{Lu})""")]
     private static partial Regex SentenceEnd();
 }
