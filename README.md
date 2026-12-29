@@ -44,6 +44,8 @@ dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatcht
 dotnet test JrpgWatchtower.sln
 ```
 
+The SQL tests create and drop their own `JrpgWatchtower_Test_<guid>` databases, on LocalDB or on the server in `JRPG_TEST_CONNECTION`. They are skipped if neither is available.
+
 ## RSS discovery
 
 The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS news sources to the `NewsSources` table with:
@@ -52,6 +54,7 @@ The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS 
 - `IsActive = true`
 - a valid `FeedUrl`
 - `ReliabilityLevel` set according to the source
+- `WebsiteUrl` set to the part of the site the source controls, such as `https://videos.example/@studio` on a shared host. The path is case-sensitive, and only pages below it count as that source
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
 
@@ -67,4 +70,11 @@ Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthiness
 
 The worker checks for approved or draft verified articles every 15 minutes. Configure `Substack:NewPostUrl` with the authenticated Substack post editor URL. Set `Substack:Headless=false` to allow the first browser session to complete login; the persistent profile is stored under the local application data directory by default.
 
-Publishing is blocked for non-verified articles. A successful post records its URL and article status, while failures retain a bounded error and return the article to approved status for retry.
+Publishing is blocked for non-verified articles, and articles stay queued while `Substack:NewPostUrl` is empty. An article only counts as published when a public post address (`/p/<slug>`) is found.
+
+- A failure before the final publish click is retried, up to three attempts.
+- An interrupted attempt, or any failure after the final click, is never retried. The article gets status `Failed` and the reason is in `Publications.LastError`.
+
+To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`).
+
+The publish flow has not been tested against a live Substack account.

@@ -116,21 +116,15 @@ public static class AiResponseValidator
         ArgumentNullException.ThrowIfNull(response);
         if (string.IsNullOrWhiteSpace(response.Title) ||
             response.Title.Length > 500 ||
+            response.Subtitle?.Length > 500 ||
             string.IsNullOrWhiteSpace(response.BodyMarkdown) ||
+            response.BodyMarkdown.Length > 30_000 ||
             string.IsNullOrWhiteSpace(response.WritingModel))
         {
-            throw new ArgumentException("The generated article must include a title, body, and writing model.", nameof(response));
+            throw new ArgumentException("The generated article must include a title, body, and writing model; title and subtitle are limited to 500 characters and the body to 30000.", nameof(response));
         }
     }
 
-    private static string NormalizeSourceUrl(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            return value;
-        }
-
-        var path = uri.AbsolutePath.TrimEnd('/');
-        return $"{uri.Scheme.ToLowerInvariant()}://{uri.IdnHost.ToLowerInvariant()}{(path.Length == 0 ? "/" : path)}";
-    }
+    private static string NormalizeSourceUrl(string value) =>
+        SourceUrl.TryNormalize(value, out var normalizedUrl) ? normalizedUrl : value;
 }

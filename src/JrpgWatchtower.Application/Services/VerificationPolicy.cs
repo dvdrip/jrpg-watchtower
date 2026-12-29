@@ -29,14 +29,14 @@ public static class VerificationPolicy
         }
 
         var reportedSourceUrls = research.Sources
-            .Select(source => NormalizeSourceUrl(source.Url))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Select(source => SourceUrl.Normalize(source.Url))
+            .ToHashSet(StringComparer.Ordinal);
         var trustedSourcesByUrl = trustedSources
             .Where(source =>
                 Enum.IsDefined(source.Reliability) &&
-                reportedSourceUrls.Contains(NormalizeSourceUrl(source.Url)))
-            .GroupBy(source => NormalizeSourceUrl(source.Url), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+                reportedSourceUrls.Contains(SourceUrl.Normalize(source.Url)))
+            .GroupBy(source => SourceUrl.Normalize(source.Url), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         if (!trustedSourcesByUrl.Values.Any(source => source.IsPrimarySource))
         {
@@ -46,7 +46,7 @@ public static class VerificationPolicy
         foreach (var claim in confirmedClaims)
         {
             var citedSources = claim.SupportingSourceUrls
-                .Select(NormalizeSourceUrl)
+                .Select(SourceUrl.Normalize)
                 .Where(trustedSourcesByUrl.ContainsKey)
                 .Select(url => trustedSourcesByUrl[url])
                 .ToArray();
@@ -70,12 +70,5 @@ public static class VerificationPolicy
         }
 
         return new(VerificationStatus.Verified, "All confirmed claims meet the evidence requirements.");
-    }
-
-    internal static string NormalizeSourceUrl(string value)
-    {
-        var uri = new Uri(value);
-        var path = uri.AbsolutePath.TrimEnd('/');
-        return $"{uri.Scheme.ToLowerInvariant()}://{uri.IdnHost.ToLowerInvariant()}{(path.Length == 0 ? "/" : path)}";
     }
 }

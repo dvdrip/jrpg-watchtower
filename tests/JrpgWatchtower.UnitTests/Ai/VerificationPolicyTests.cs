@@ -96,6 +96,23 @@ public class VerificationPolicyTests
         Assert.Equal(expected, decision.Status);
     }
 
+    [Theory]
+    [InlineData("https://publisher.example/news?id=1", "https://publisher.example/news?id=2")]
+    [InlineData("https://publisher.example/News/A", "https://publisher.example/news/a")]
+    public void Evaluate_DoesNotMixUpSimilarUrls(string real, string invented)
+    {
+        var research = Research([invented], [new(real, "Real", null), new(invented, "Invented", null)]);
+
+        var decision = VerificationPolicy.Evaluate(
+            research,
+            [
+                new TrustedSourceDto(real, ReliabilityLevel.Official, true, false),
+                new TrustedSourceDto(invented, ReliabilityLevel.Low, false, false)
+            ]);
+
+        Assert.Equal(VerificationStatus.Rejected, decision.Status);
+    }
+
     [Fact]
     public void ValidateClassification_RejectsUnknownWatchlistMatch()
     {

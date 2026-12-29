@@ -30,7 +30,11 @@ public sealed record ResearchClaimDto(
 public sealed record ResearchSourceDto(
     string Url,
     string Title,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt)
+{
+    // Set from the web search results, never from the model's answer.
+    public bool FoundBySearch { get; init; }
+}
 
 public sealed record TrustedSourceDto(
     string Url,
@@ -61,7 +65,10 @@ public sealed record ArticleWritingRequest(
     string OriginalTitle,
     string ResearchSummary,
     IReadOnlyCollection<ResearchClaimDto> ConfirmedClaims,
-    IReadOnlyCollection<ResearchSourceDto> Sources);
+    IReadOnlyCollection<ResearchSourceDto> Sources)
+{
+    public string? PreviousRejection { get; init; }
+}
 
 public sealed class VerifiedArticleWritingRequest
 {
