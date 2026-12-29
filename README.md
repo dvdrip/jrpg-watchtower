@@ -2,7 +2,7 @@
 
 JRPG Watchtower is a self-hosted .NET application that discovers, verifies, writes, and publishes JRPG news.
 
-## Phase 1 status
+## v0.1 status
 
 The foundation is implemented:
 
