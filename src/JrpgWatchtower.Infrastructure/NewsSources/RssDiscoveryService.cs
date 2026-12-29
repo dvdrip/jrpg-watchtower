@@ -131,6 +131,10 @@ public sealed class RssDiscoveryService(
                 itemSource.NewsItemId = newsItemId;
                 dbContext.NewsItemSources.Add(itemSource);
                 await dbContext.SaveChangesAsync(cancellationToken);
+                if (itemSource.IsPrimarySource)
+                {
+                    await dbContext.RequeueRejectedStoryAsync(newsItemId, cancellationToken);
+                }
             }
 
             return false;

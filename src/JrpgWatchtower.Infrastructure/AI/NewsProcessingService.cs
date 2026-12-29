@@ -72,11 +72,33 @@ public sealed class NewsProcessingService(
         {
             cancellationToken.ThrowIfCancellationRequested();
             dbContext.ChangeTracker.Clear();
-            if (!await ProcessItemAsync(itemId, watchlistEntries, newsSources, cancellationToken))
+            var knownSourceIds = await dbContext.NewsItemSources
+                .Where(source => source.NewsItemId == itemId)
+                .Select(source => source.Id)
+                .ToArrayAsync(cancellationToken);
+            var openAiAnswered = await ProcessItemAsync(itemId, watchlistEntries, newsSources, cancellationToken);
+            await RequeueForNewPrimarySourceAsync(itemId, knownSourceIds, cancellationToken);
+            if (!openAiAnswered)
             {
                 // Don't use up the other items' attempts while OpenAI is down.
                 return;
             }
+        }
+    }
+
+    // Discovery can link an official source while the story is being processed.
+    private async Task RequeueForNewPrimarySourceAsync(
+        Guid itemId,
+        Guid[] knownSourceIds,
+        CancellationToken cancellationToken)
+    {
+        if (await dbContext.NewsItemSources.AnyAsync(
+                source => source.NewsItemId == itemId &&
+                          source.IsPrimarySource &&
+                          !knownSourceIds.Contains(source.Id),
+                cancellationToken))
+        {
+            await dbContext.RequeueRejectedStoryAsync(itemId, cancellationToken);
         }
     }
 
@@ -327,8 +349,13 @@ public sealed class NewsProcessingService(
         item.ProcessingStatus = ProcessingStatus.Researching;
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        var primaryUrl = item.Sources
+            .Where(source => source.IsPrimarySource)
+            .Select(source => source.SourceUrl)
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
         var research = await researchService.ResearchAsync(
-            new StoryResearchRequest(item.Title, item.Description, item.OriginalUrl),
+            new StoryResearchRequest(item.Title, item.Description, primaryUrl ?? item.OriginalUrl),
             cancellationToken);
         var verification = VerificationPolicy.Evaluate(
             research,

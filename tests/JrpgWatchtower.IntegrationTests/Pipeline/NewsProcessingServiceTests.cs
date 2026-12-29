@@ -241,6 +241,29 @@ public class NewsProcessingServiceTests : PipelineTest
     }
 
     [SqlFact]
+    public async Task OfficialSourceLinkedDuringProcessingIsConsideredByTheNextRun()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        const string official = "https://publisher.test/official";
+        ai.Source = new ResearchSourceDto(official, "Source", null);
+        ai.OnClassify = () => SeedAsync(new NewsItemSource
+        {
+            NewsItemId = item.Id,
+            NewsSource = new NewsSource { Name = "Official", WebsiteUrl = "https://feed.test" },
+            SourceUrl = official,
+            IsPrimarySource = true
+        }).GetAwaiter().GetResult();
+        await RunAsync();
+        Assert.Equal(ProcessingStatus.Discovered, (await LoadAsync(item.Id)).ProcessingStatus);
+
+        ai.OnClassify = null;
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(official, ai.ResearchedUrl);
+    }
+
+    [SqlFact]
     public async Task SearchEvidenceSurvivesAnInterruption()
     {
         var item = await SeedItemAsync(ProcessingStatus.Discovered);
@@ -406,6 +429,7 @@ public class NewsProcessingServiceTests : PipelineTest
         public Func<string, string> WritingModel { get; set; } = _ => "stub";
         public string Summary { get; set; } = "Summary";
         public int Researched { get; private set; }
+        public string? ResearchedUrl { get; private set; }
         public int Written { get; private set; }
 
         public static StoryResearchResponse Research(string url) => new(
@@ -429,6 +453,7 @@ public class NewsProcessingServiceTests : PipelineTest
             StoryResearchRequest request, CancellationToken cancellationToken)
         {
             Researched++;
+            ResearchedUrl = request.OriginalUrl;
             var research = Research(Source?.Url ?? request.OriginalUrl) with { Summary = Summary };
             return Task.FromResult(ChangeResearch(Source is null ? research : research with { Sources = [Source] }));
         }

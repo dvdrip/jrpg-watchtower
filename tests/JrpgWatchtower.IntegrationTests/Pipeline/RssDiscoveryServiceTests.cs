@@ -155,6 +155,61 @@ public class RssDiscoveryServiceTests : PipelineTest
         Assert.Equal(2, await DiscoverAsync(provider));
     }
 
+    [SqlTheory]
+    [InlineData(ProcessingStatus.Ignored, ReliabilityLevel.Official, ProcessingStatus.Discovered)]
+    [InlineData(ProcessingStatus.Failed, ReliabilityLevel.Official, ProcessingStatus.Discovered)]
+    [InlineData(ProcessingStatus.Ignored, ReliabilityLevel.High, ProcessingStatus.Ignored)]
+    [InlineData(ProcessingStatus.Published, ReliabilityLevel.Official, ProcessingStatus.Published)]
+    public async Task NewOfficialSourceQueuesARejectedStoryOnce(
+        ProcessingStatus status, ReliabilityLevel reliability, ProcessingStatus expected)
+    {
+        var item = await SeedRejectedStoryAsync(status);
+        var source = Source("a");
+        source.ReliabilityLevel = reliability;
+        await SeedAsync(source);
+        var provider = new StubProvider(_ => [Item(item.NormalizedUrl)]);
+
+        await DiscoverAsync(provider);
+
+        Assert.Equal(expected, await StatusAsync());
+        Assert.Equal(
+            expected != ProcessingStatus.Discovered,
+            await QueryAsync(context => context.ResearchReports.AnyAsync()));
+
+        await QueryAsync(context => context.NewsItems.ExecuteUpdateAsync(
+            update => update.SetProperty(x => x.ProcessingStatus, ProcessingStatus.Ignored)));
+        await DiscoverAsync(provider);
+        Assert.Equal(ProcessingStatus.Ignored, await StatusAsync());
+    }
+
+    [SqlFact]
+    public async Task NewOfficialSourceLeavesAStoryWithAnArticleAlone()
+    {
+        var item = await SeedRejectedStoryAsync(ProcessingStatus.Failed);
+        var source = Source("a");
+        source.ReliabilityLevel = ReliabilityLevel.Official;
+        await SeedAsync(source, new Article { NewsItemId = item.Id, Title = "Title", BodyMarkdown = "Body" });
+
+        await DiscoverAsync(new StubProvider(_ => [Item(item.NormalizedUrl)]));
+
+        Assert.Equal(ProcessingStatus.Failed, await StatusAsync());
+    }
+
+    private async Task<NewsItem> SeedRejectedStoryAsync(ProcessingStatus status)
+    {
+        var item = NewsItem(status, VerificationStatus.Rejected);
+        await SeedAsync(item, new ResearchReport
+        {
+            NewsItemId = item.Id,
+            Summary = "Summary",
+            VerificationStatus = VerificationStatus.Rejected
+        });
+        return item;
+    }
+
+    private Task<ProcessingStatus> StatusAsync() =>
+        QueryAsync(context => context.NewsItems.Select(item => item.ProcessingStatus).SingleAsync());
+
     private async Task<int> DiscoverAsync(
         StubProvider provider,
         IInterceptor? interceptor = null,
