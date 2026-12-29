@@ -66,7 +66,6 @@ function findProblems(
   const problems: Problem[] = [];
   const failedNews = summary.newsByProcessingStatus.Failed;
   const failedArticles = summary.articlesByStatus.Failed ?? 0;
-  const failedPublications = summary.publicationsByStatus.Failed;
 
   if (summary.activeWatchlistEntries === 0) {
     problems.push({ text: 'No active watchlist entries', to: '/watchlist' });
@@ -83,14 +82,8 @@ function findProblems(
   }
   if (failedArticles > 0) {
     problems.push({
-      text: `${plural(failedArticles, 'article')} failed. Check Substack before retrying`,
+      text: `${plural(failedArticles, 'article')} failed to publish`,
       to: '/articles?status=Failed',
-    });
-  }
-  if (failedPublications > 0) {
-    problems.push({
-      text: `${plural(failedPublications, 'publication')} failed`,
-      to: '/publications?status=Failed',
     });
   }
   const failedToday = summary.recentFailures.some((job) => {
