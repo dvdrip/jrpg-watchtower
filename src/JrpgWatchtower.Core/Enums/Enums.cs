@@ -68,7 +68,8 @@ public enum ArticleStatus
     Approved,
     Publishing,
     Published,
-    Rejected
+    Rejected,
+    Failed
 }
 
 public enum PublicationStatus
