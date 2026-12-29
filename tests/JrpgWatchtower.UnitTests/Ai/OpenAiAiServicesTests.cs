@@ -80,9 +80,9 @@ public class OpenAiAiServicesTests
         {
             "classification" => Classify(api),
             "research" => ResearchAsync(api),
-            "editorial" => new OpenAiEditorialEvaluationService(api.Client)
+            "editorial" => new AiEditorialEvaluationService(api.Client)
                 .EvaluateAsync(new EditorialEvaluationRequest(90, Story(), false)),
-            _ => (Task)new ArticleWritingPipeline(new OpenAiArticleWritingService(api.Client)).GenerateAsync(
+            _ => (Task)new ArticleWritingPipeline(new AiArticleWritingService(api.Client)).GenerateAsync(
                 Injection,
                 Story(),
                 [new TrustedSourceDto(Url, ReliabilityLevel.Official, true, false)],
@@ -103,7 +103,7 @@ public class OpenAiAiServicesTests
     }
 
     private static Task<StoryClassificationResponse> Classify(StubApi api) =>
-        new OpenAiStoryClassificationService(api.Client)
+        new AiStoryClassificationService(api.Client)
             .ClassifyAsync(new StoryClassificationRequest(Injection, Injection, []));
 
     private static Task<StoryResearchResponse> ResearchAsync(StubApi api) =>

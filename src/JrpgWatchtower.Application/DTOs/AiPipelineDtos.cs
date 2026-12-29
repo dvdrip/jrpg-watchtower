@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using JrpgWatchtower.Core.Enums;
 
 namespace JrpgWatchtower.Application.DTOs;
@@ -20,7 +21,15 @@ public sealed record StoryClassificationResponse(
     string Explanation,
     bool WorthResearch);
 
-public sealed record StoryResearchRequest(string Title, string? Description, string OriginalUrl);
+public sealed record StoryResearchRequest(string Title, string? Description, string OriginalUrl)
+{
+    // True when the title and description came from an official feed, and no other.
+    [JsonIgnore]
+    public bool IsOfficialPost { get; init; }
+
+    [JsonIgnore]
+    public DateTimeOffset? PublishedAt { get; init; }
+}
 
 public sealed record ResearchClaimDto(
     string Text,

@@ -465,6 +465,95 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal(1, await CountAsync(ProcessingStatus.ArticleGenerated));
     }
 
+    [SqlTheory]
+    [InlineData("Game news", 1, new[] { ReliabilityLevel.Official }, true)]
+    [InlineData("Game news", 1, new[] { ReliabilityLevel.Official, ReliabilityLevel.Official }, true)]
+    [InlineData("Game news", 1, new[] { ReliabilityLevel.Official, ReliabilityLevel.Low }, false)]
+    [InlineData("Game news", 1, new[] { ReliabilityLevel.High }, false)]
+    [InlineData("Game news", 1, new ReliabilityLevel[0], false)]
+    [InlineData("Game news", 15, new[] { ReliabilityLevel.Official }, false)]
+    [InlineData("Other news", 1, new[] { ReliabilityLevel.Official }, false)]
+    [InlineData("Game merch", 1, new[] { ReliabilityLevel.Official }, false)]
+    public async Task FreeAiOnlyGetsRecentOfficialPostsAboutTheWatchlist(
+        string title, int ageInDays, ReliabilityLevel[] feeds, bool isProcessed)
+    {
+        var item = NewsItem(ProcessingStatus.Discovered);
+        item.Title = title;
+        item.PublishedAt = DateTimeOffset.UtcNow.AddDays(-ageInDays);
+        await SeedAsync(item, new WatchlistEntry
+        {
+            Game = new Game { Title = "Game" },
+            IsActive = true,
+            ExcludedTopics = { new ExcludedTopic { Topic = "merch" } }
+        });
+        foreach (var feed in feeds)
+        {
+            await SeedAsync(new NewsItemSource
+            {
+                NewsItemId = item.Id,
+                NewsSource = new NewsSource
+                {
+                    Name = $"Feed {Guid.NewGuid()}",
+                    WebsiteUrl = "https://feed.test",
+                    ReliabilityLevel = feed
+                },
+                SourceUrl = item.NormalizedUrl,
+                IsPrimarySource = feed == ReliabilityLevel.Official
+            });
+        }
+
+        ai.Source = new ResearchSourceDto(item.OriginalUrl, "Source", null);
+
+        await RunAsync(isFree: true);
+
+        Assert.Equal(
+            isProcessed ? ProcessingStatus.ArticleGenerated : ProcessingStatus.Discovered,
+            (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(isProcessed ? 1 : 0, ai.Researched);
+        Assert.Equal(isProcessed, ai.WasOfficialPost);
+    }
+
+    [SqlFact]
+    public async Task FreeAiLeavesStoriesItCannotResearchInTheQueue()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Researching);
+
+        await RunAsync(isFree: true);
+
+        Assert.Equal(ProcessingStatus.Researching, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(0, ai.Researched);
+    }
+
+    [SqlFact]
+    public async Task AttemptsCountedBeforeTheMessageChangedStillCount()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(Enumerable.Range(1, 4).Select(day => (object)new ProcessingJob
+        {
+            NewsItemId = item.Id,
+            JobType = ProcessingJobType.Classification,
+            Status = ProcessingJobStatus.Failed,
+            StartedAt = DateTimeOffset.UtcNow.AddDays(-day),
+            ErrorMessage = "OpenAI did not answer for this story: timeout"
+        }).ToArray());
+        ai.FailClassify = _ => Failure("timeout");
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task FreeAiFinishesStoriesThatWereAlreadyResearched()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.ReadyToWrite);
+        await SeedReportAsync(item, VerificationStatus.Verified);
+
+        await RunAsync(isFree: true);
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
     private Task<int> CountAsync(ProcessingStatus status) =>
         QueryAsync(context => context.NewsItems.CountAsync(item => item.ProcessingStatus == status));
 
@@ -492,9 +581,9 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
     }
 
-    private Task RunAsync(CancellationToken token = default) =>
+    private Task RunAsync(CancellationToken token = default, bool isFree = false) =>
         RunAsync<INewsProcessingService>(
-            new() { ["OpenAI:ApiKey"] = "unused" },
+            new() { ["OpenAI:ApiKey"] = "unused", ["Gemini:ApiKey"] = isFree ? "unused" : "" },
             services => services
                 .AddSingleton<IStoryClassificationService>(ai)
                 .AddSingleton<IStoryResearchService>(ai)
@@ -553,6 +642,7 @@ public class NewsProcessingServiceTests : PipelineTest
         public string Summary { get; set; } = "Summary";
         public int Researched { get; private set; }
         public string? ResearchedUrl { get; private set; }
+        public bool WasOfficialPost { get; private set; }
         public int Written { get; private set; }
 
         public static StoryResearchResponse Research(string url) => new(
@@ -582,6 +672,7 @@ public class NewsProcessingServiceTests : PipelineTest
         {
             Researched++;
             ResearchedUrl = request.OriginalUrl;
+            WasOfficialPost = request.IsOfficialPost;
             var research = Research(Source?.Url ?? request.OriginalUrl) with { Summary = Summary };
             return Task.FromResult(ChangeResearch(Source is null ? research : research with { Sources = [Source] }));
         }
