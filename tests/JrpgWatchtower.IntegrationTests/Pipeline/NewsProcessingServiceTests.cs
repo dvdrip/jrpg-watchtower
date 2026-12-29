@@ -162,7 +162,12 @@ public class NewsProcessingServiceTests : PipelineTest
             item.Sources.Add(new NewsItemSource
             {
                 Id = Guid.Parse($"00000000-0000-0000-0000-00000000000{index + 1}"),
-                NewsSource = new NewsSource { Name = $"Feed {index}", WebsiteUrl = $"https://feed-{index}.test" },
+                NewsSource = new NewsSource
+                {
+                    Name = $"Feed {index}",
+                    WebsiteUrl = $"https://feed-{index}.test",
+                    ReliabilityLevel = index == 0 == primaryFirst ? ReliabilityLevel.Official : ReliabilityLevel.Medium
+                },
                 SourceUrl = item.OriginalUrl,
                 IsPrimarySource = index == 0 == primaryFirst
             });
@@ -202,7 +207,12 @@ public class NewsProcessingServiceTests : PipelineTest
         await SeedAsync(new NewsItemSource
         {
             NewsItemId = item.Id,
-            NewsSource = new NewsSource { Name = "Feed", WebsiteUrl = "https://feed.test" },
+            NewsSource = new NewsSource
+            {
+                Name = "Feed",
+                WebsiteUrl = "https://feed.test",
+                ReliabilityLevel = isPrimary ? ReliabilityLevel.Official : ReliabilityLevel.Low
+            },
             SourceUrl = item.NormalizedUrl,
             IsPrimarySource = isPrimary
         });
@@ -211,6 +221,62 @@ public class NewsProcessingServiceTests : PipelineTest
         await RunAsync();
 
         Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlTheory]
+    [InlineData("1", ReliabilityLevel.Official, true, false, ProcessingStatus.ArticleGenerated)]
+    [InlineData("1", ReliabilityLevel.Official, true, true, ProcessingStatus.ArticleGenerated)]
+    [InlineData("2", ReliabilityLevel.Official, true, true, ProcessingStatus.Ignored)]
+    [InlineData("1", ReliabilityLevel.Low, true, true, ProcessingStatus.Ignored)]
+    [InlineData("1", ReliabilityLevel.Low, false, true, ProcessingStatus.Ignored)]
+    [InlineData("1", ReliabilityLevel.Official, false, true, ProcessingStatus.Ignored)]
+    public async Task OfficialFeedVouchesOnlyForItsOwnLink(
+        string citedVideo, ReliabilityLevel feed, bool isPrimary, bool foundBySearch, ProcessingStatus expected)
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(new NewsItemSource
+        {
+            NewsItemId = item.Id,
+            NewsSource = new NewsSource
+            {
+                Name = "Channel",
+                WebsiteUrl = "https://videos.test/@studio",
+                ReliabilityLevel = feed
+            },
+            SourceUrl = "https://videos.test/watch?v=1",
+            IsPrimarySource = isPrimary
+        });
+        ai.Source = new ResearchSourceDto($"https://videos.test/watch?v={citedVideo}", "Video", null)
+        {
+            FoundBySearch = foundBySearch
+        };
+
+        await RunAsync();
+
+        Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task LowFeedGainsNothingFromLinkingToAnOfficialSite()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(new NewsItemSource
+        {
+            NewsItemId = item.Id,
+            NewsSource = new NewsSource
+            {
+                Name = "Formerly official",
+                WebsiteUrl = "https://feed.test",
+                ReliabilityLevel = ReliabilityLevel.Low
+            },
+            SourceUrl = "https://publisher.test/invented",
+            IsPrimarySource = true
+        });
+        ai.Source = new ResearchSourceDto("https://publisher.test/invented", "Source", null);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Ignored, (await LoadAsync(item.Id)).ProcessingStatus);
     }
 
     [SqlTheory]
@@ -249,7 +315,12 @@ public class NewsProcessingServiceTests : PipelineTest
         ai.OnClassify = () => SeedAsync(new NewsItemSource
         {
             NewsItemId = item.Id,
-            NewsSource = new NewsSource { Name = "Official", WebsiteUrl = "https://feed.test" },
+            NewsSource = new NewsSource
+            {
+                Name = "Official",
+                WebsiteUrl = "https://feed.test",
+                ReliabilityLevel = ReliabilityLevel.Official
+            },
             SourceUrl = official,
             IsPrimarySource = true
         }).GetAwaiter().GetResult();

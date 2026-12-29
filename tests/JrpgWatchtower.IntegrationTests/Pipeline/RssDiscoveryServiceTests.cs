@@ -195,6 +195,43 @@ public class RssDiscoveryServiceTests : PipelineTest
         Assert.Equal(ProcessingStatus.Failed, await StatusAsync());
     }
 
+    [SqlFact]
+    public async Task FailedRequeueIsTriedAgainByTheNextRun()
+    {
+        var provider = await SeedNewOfficialSourceAsync();
+
+        await Assert.ThrowsAnyAsync<DbException>(() => DiscoverAsync(provider, new FailingRequeue()));
+        Assert.False(await QueryAsync(context => context.NewsItemSources.AnyAsync()));
+
+        await DiscoverAsync(provider);
+        Assert.Equal(ProcessingStatus.Discovered, await StatusAsync());
+    }
+
+    [SqlFact]
+    public async Task StoryRejectedWhileItsOfficialSourceIsSavedCanSeeThatSource()
+    {
+        var provider = await SeedNewOfficialSourceAsync(ProcessingStatus.Researching);
+        var rejection = new ConcurrentRejection(async () =>
+        {
+            await QueryAsync(context => context.NewsItems.ExecuteUpdateAsync(
+                update => update.SetProperty(item => item.ProcessingStatus, ProcessingStatus.Ignored)));
+            return await QueryAsync(context => context.NewsItemSources.AnyAsync());
+        });
+
+        await DiscoverAsync(provider, rejection);
+
+        Assert.True(await rejection.SawSource!);
+    }
+
+    private async Task<StubProvider> SeedNewOfficialSourceAsync(ProcessingStatus status = ProcessingStatus.Ignored)
+    {
+        var item = await SeedRejectedStoryAsync(status);
+        var source = Source("a");
+        source.ReliabilityLevel = ReliabilityLevel.Official;
+        await SeedAsync(source);
+        return new StubProvider(_ => [Item(item.NormalizedUrl)]);
+    }
+
     private async Task<NewsItem> SeedRejectedStoryAsync(ProcessingStatus status)
     {
         var item = NewsItem(status, VerificationStatus.Rejected);
@@ -260,6 +297,32 @@ public class RssDiscoveryServiceTests : PipelineTest
             InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default) =>
             command.CommandText.Contains("[NewsItems]") ? throw new DatabaseDownException() : new(result);
+    }
+
+    private sealed class FailingRequeue : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains("[ProcessingStatus] =") ? throw new DatabaseDownException() : new(result);
+    }
+
+    private sealed class ConcurrentRejection(Func<Task<bool>> reject) : DbTransactionInterceptor
+    {
+        public Task<bool>? SawSource { get; private set; }
+
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            SawSource ??= reject();
+            await Task.Delay(500, cancellationToken);
+            return result;
+        }
     }
 
     private sealed class DatabaseDownException : DbException;

@@ -10,6 +10,8 @@ namespace JrpgWatchtower.Application.Services;
 public static partial class ArticleLinkPolicy
 {
     private const string TrailingPunctuation = ".,;:!?*_~|)'";
+    private const int MaxTrailingPunctuation = 20;
+    private const int MatchTimeoutMilliseconds = 1000;
 
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseAutoLinks()
@@ -36,11 +38,18 @@ public static partial class ArticleLinkPolicy
             .Select(source => SourceUrl.Normalize(source.Url))
             .ToHashSet(StringComparer.Ordinal);
 
-        Check(article.Title, allowedUrls);
-        Check(article.Subtitle ?? string.Empty, allowedUrls);
-        if (!Check(article.BodyMarkdown, allowedUrls))
+        try
         {
-            throw new InvalidOperationException("The generated article does not link to a verified source.");
+            Check(article.Title, allowedUrls);
+            Check(article.Subtitle ?? string.Empty, allowedUrls);
+            if (!Check(article.BodyMarkdown, allowedUrls))
+            {
+                throw new ArticleLinkException("The generated article does not link to a verified source.");
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new ArticleLinkException("The links in the generated article could not be checked in time.");
         }
     }
 
@@ -55,7 +64,7 @@ public static partial class ArticleLinkPolicy
             switch (node)
             {
                 case HtmlBlock or HtmlInline:
-                    throw new InvalidOperationException("The generated article contains raw HTML.");
+                    throw new ArticleLinkException("The generated article contains raw HTML.");
                 case LinkInline link:
                     EnsureAllowed(link.Url, allowedUrls);
                     hasLink |= !link.IsImage;
@@ -140,7 +149,9 @@ public static partial class ArticleLinkPolicy
         text = UrlWithScheme().Replace(text, match =>
         {
             var url = match.Value;
-            while (!IsAllowed(url, allowedUrls) && TrailingPunctuation.Contains(url[^1]))
+            for (var trimmed = 0;
+                 trimmed < MaxTrailingPunctuation && !IsAllowed(url, allowedUrls) && TrailingPunctuation.Contains(url[^1]);
+                 trimmed++)
             {
                 url = url[..^1];
             }
@@ -154,29 +165,60 @@ public static partial class ArticleLinkPolicy
             throw Unverified(email.Value);
         }
 
-        foreach (Match match in Domain().Matches(text))
+        foreach (Match match in PossibleHost().Matches(text))
         {
-            var host = match.Groups["host"].Value;
-            var hasPath = match.Groups["path"].Success;
-            if (LooksLikeDomain(host, hasPath) && !IsVerifiedDomain(host, hasPath, match.Value, allowedUrls))
+            CheckHosts(match.Groups["host"].Value, match.Groups["port"].Value, match.Groups["path"].Value, allowedUrls);
+        }
+    }
+
+    private static void CheckHosts(string text, string port, string path, HashSet<string> allowedUrls)
+    {
+        var normalizedText = WideDot().Replace(text, ".");
+        var hasForeignWideDot = normalizedText != text && !Ascii.IsValid(normalizedText);
+
+        // Consecutive dots are an ellipsis, not part of a host.
+        var hosts = normalizedText.Split("..", StringSplitOptions.RemoveEmptyEntries);
+        for (var index = 0; index < hosts.Length; index++)
+        {
+            var host = hosts[index].Trim('.');
+            var hostPath = index == hosts.Length - 1 ? path : string.Empty;
+            if (LooksLikeDomain(host, hostPath.Length > 0, hasForeignWideDot) &&
+                !IsVerifiedDomain(host, hostPath.Length > 0, host + port + hostPath, allowedUrls))
             {
-                throw Unverified(match.Value);
+                throw Unverified(host + port + hostPath);
             }
         }
     }
 
-    private static bool LooksLikeDomain(string host, bool hasPath)
+    private static bool LooksLikeDomain(string host, bool hasPath, bool hasForeignWideDot)
     {
         var labels = host.Split('.');
+        if (labels.Length < 2)
+        {
+            return false;
+        }
+
         if (labels[0].Equals("www", StringComparison.OrdinalIgnoreCase) ||
+            labels.Any(label => label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase)) ||
             labels.Skip(1).Any(CommonDomainEndings.Contains))
         {
             return true;
         }
 
-        // A capital usually means a missing space, as in "Dr.Mario/Kirby".
+        if (!hasPath)
+        {
+            return false;
+        }
+
+        // A capital usually means a missing space, as in "Dr.Mario/Kirby", and a wide dot
+        // in Japanese text ends a sentence.
         var ending = labels[^1];
-        return hasPath && !char.IsUpper(ending[0]) && !FileExtensions.Contains(ending);
+        return IpAddress().IsMatch(host) ||
+               (!hasForeignWideDot &&
+                ending.Length > 1 &&
+                ending.All(char.IsLetter) &&
+                !char.IsUpper(ending[0]) &&
+                !FileExtensions.Contains(ending));
     }
 
     private static bool IsVerifiedDomain(string host, bool hasPath, string address, HashSet<string> allowedUrls) =>
@@ -199,18 +241,34 @@ public static partial class ArticleLinkPolicy
         }
     }
 
-    private static InvalidOperationException Unverified(string? url) =>
+    private static ArticleLinkException Unverified(string? url) =>
         new($"The generated article links to an unverified URL: {url}");
 
-    [GeneratedRegex(@"[a-z][a-z0-9+.-]*://[^\s<>\[\]""`]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // Each pattern starts only at the beginning of a run, which keeps long unbroken text linear.
+    [GeneratedRegex(
+        @"(?<![a-z0-9+.-])(?>[a-z0-9+.-]+)://[^\s<>\[\]""`]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        MatchTimeoutMilliseconds)]
     private static partial Regex UrlWithScheme();
 
-    [GeneratedRegex(@"\bwww\.[^\s]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bwww\.[^\s]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMilliseconds)]
     private static partial Regex WebAddress();
 
-    [GeneratedRegex(@"[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+")]
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{N}._%+-])(?>[\p{L}\p{N}._%+-]+)@(?>[\p{L}\p{N}-]+)[.。．｡][\p{L}\p{N}]",
+        RegexOptions.None,
+        MatchTimeoutMilliseconds)]
     private static partial Regex EmailAddress();
 
-    [GeneratedRegex(@"(?<host>[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,})(?![\p{L}\p{N}-])(:\d+)?(?<path>/[^\s<>\[\]""`]+)?")]
-    private static partial Regex Domain();
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{N}.。．｡-])(?<host>(?>[\p{L}\p{N}.。．｡-]+))(?<port>:\d+)?(?<path>/[^\s<>\[\]""`]+)?",
+        RegexOptions.None,
+        MatchTimeoutMilliseconds)]
+    private static partial Regex PossibleHost();
+
+    [GeneratedRegex(@"\A\d{1,3}(\.\d{1,3}){3}\z", RegexOptions.None, MatchTimeoutMilliseconds)]
+    private static partial Regex IpAddress();
+
+    [GeneratedRegex("[。．｡]", RegexOptions.None, MatchTimeoutMilliseconds)]
+    private static partial Regex WideDot();
 }
