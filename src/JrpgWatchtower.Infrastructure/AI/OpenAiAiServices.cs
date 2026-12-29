@@ -92,7 +92,7 @@ public sealed class OpenAiStoryResearchService(OpenAiResponsesClient client) : I
         CancellationToken cancellationToken = default)
     {
         var response = await client.GenerateStructuredAsync<StoryResearchResponse>(
-            "Research this JRPG news item using web search. Find the original announcement or reporting and independent corroboration. Record source URLs, titles, and publication dates. Separate confirmed facts from speculation. Cite sources for every confirmed claim. Do not treat syndicated copies or sources repeating the same report as independent. Flag rumors and materially contradictory evidence. Never infer facts that the sources do not support.",
+            "Research this JRPG news item using web search. Find the original announcement or reporting and independent corroboration. Record source URLs, titles, and publication dates. Separate confirmed facts from speculation. Cite sources for every confirmed claim. Do not treat syndicated copies or sources repeating the same report as independent. Flag rumors and materially contradictory evidence. Never infer facts that the sources do not support. Keep the summary under 4000 characters.",
             JsonSerializer.Serialize(request),
             "story_research",
             Schema,
@@ -161,7 +161,7 @@ public sealed class OpenAiArticleWritingService(OpenAiResponsesClient client) : 
         CancellationToken cancellationToken = default)
     {
         var output = await client.GenerateStructuredAsync<ArticleTextOutput>(
-            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Do not copy or closely paraphrase source articles.",
+            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
             JsonSerializer.Serialize(request.Content),
             "article_draft",
             Schema,
