@@ -176,6 +176,51 @@ public class WatchlistApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Theory]
+    [InlineData("Æon", "AEon")]
+    [InlineData("ß", "ss")]
+    [InlineData("イース", "いーす")]
+    public async Task Create_DropsTermsTheDatabaseTreatsAsEqual(string first, string second)
+    {
+        var entry = await ReadAsync(
+            await Client.PostAsJsonAsync(Url, new
+            {
+                targetType = "Game",
+                name = "Ys",
+                priority = "Low",
+                aliases = new[] { first, second, "other" },
+                excludedTopics = new[] { second, first }
+            }),
+            HttpStatusCode.Created);
+
+        Assert.Equal(Sorted(first, "other"), Sorted(Strings(entry.GetProperty("aliases"))));
+        Assert.Equal([second], Strings(entry.GetProperty("excludedTopics")));
+    }
+
+    [Theory]
+    [InlineData("Æon", "AEon")]
+    [InlineData("ß", "ss")]
+    public async Task Update_AcceptsTermsEqualToExistingOnes(string existing, string added)
+    {
+        var entry = Entry("Ys", WatchlistPriority.Low);
+        entry.Aliases = [new() { Alias = existing }];
+        entry.ExcludedTopics = [new() { Topic = existing }];
+        await Fixture.SeedAsync(entry);
+
+        var updated = await ReadAsync(
+            await Client.PutAsJsonAsync($"{Url}/{entry.Id}", new
+            {
+                priority = "Low",
+                isActive = true,
+                aliases = new[] { existing, added },
+                excludedTopics = new[] { added }
+            }),
+            HttpStatusCode.OK);
+
+        Assert.Equal([existing], Strings(updated.GetProperty("aliases")));
+        Assert.Equal([added], Strings(updated.GetProperty("excludedTopics")));
+    }
+
+    [Theory]
     [InlineData("""{"isActive":true,"aliases":[],"excludedTopics":[]}""", "priority")]
     [InlineData("""{"priority":"Low","aliases":[],"excludedTopics":[]}""", "isActive")]
     [InlineData("""{"priority":"Low","isActive":true,"aliases":[""],"excludedTopics":[]}""", "aliases[0]")]

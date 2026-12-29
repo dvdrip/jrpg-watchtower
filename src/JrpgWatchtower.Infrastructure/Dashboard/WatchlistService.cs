@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Application.Services;
@@ -54,17 +55,8 @@ public sealed class WatchlistService(JrpgWatchtowerDbContext dbContext) : IWatch
             entry.SetTarget(null, franchise.Id);
         }
 
-        foreach (var alias in RequestRules.NormalizeTerms(request.Aliases!))
-        {
-            entry.Aliases.Add(new WatchlistAlias { Alias = alias });
-        }
-
-        foreach (var topic in RequestRules.NormalizeTerms(request.ExcludedTopics!))
-        {
-            entry.ExcludedTopics.Add(new ExcludedTopic { Topic = topic });
-        }
-
         dbContext.WatchlistEntries.Add(entry);
+        await AddTermsAsync(entry.Id, request.Aliases!, request.ExcludedTopics!, cancellationToken);
         await SaveAsync(cancellationToken);
         var created = await GetAsync(entry.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -78,9 +70,6 @@ public sealed class WatchlistService(JrpgWatchtowerDbContext dbContext) : IWatch
     {
         await using var transaction = await BeginExclusiveAsync(cancellationToken);
         var entry = await dbContext.WatchlistEntries
-            .Include(item => item.Aliases)
-            .Include(item => item.ExcludedTopics)
-            .AsSplitQuery()
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (entry is null)
         {
@@ -89,19 +78,13 @@ public sealed class WatchlistService(JrpgWatchtowerDbContext dbContext) : IWatch
 
         entry.Priority = request.Priority!.Value;
         entry.IsActive = request.IsActive!.Value;
-        SyncTerms(
-            entry.Aliases,
-            RequestRules.NormalizeTerms(request.Aliases!),
-            alias => alias.Alias,
-            (alias, value) => alias.Alias = value,
-            value => new WatchlistAlias { WatchlistEntryId = id, Alias = value });
-        SyncTerms(
-            entry.ExcludedTopics,
-            RequestRules.NormalizeTerms(request.ExcludedTopics!),
-            topic => topic.Topic,
-            (topic, value) => topic.Topic = value,
-            value => new ExcludedTopic { WatchlistEntryId = id, Topic = value });
-
+        await dbContext.WatchlistAliases
+            .Where(alias => alias.WatchlistEntryId == id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await dbContext.ExcludedTopics
+            .Where(topic => topic.WatchlistEntryId == id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await AddTermsAsync(id, request.Aliases!, request.ExcludedTopics!, cancellationToken);
         await SaveAsync(cancellationToken);
         var updated = await GetAsync(id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -185,28 +168,38 @@ public sealed class WatchlistService(JrpgWatchtowerDbContext dbContext) : IWatch
         return existing;
     }
 
-    private void SyncTerms<T>(
-        ICollection<T> current,
-        IReadOnlyList<string> desired,
-        Func<T, string> getValue,
-        Action<T, string> setValue,
-        Func<string, T> create)
-        where T : class
+    private async Task AddTermsAsync(
+        Guid entryId,
+        IEnumerable<string?> aliases,
+        IEnumerable<string?> topics,
+        CancellationToken cancellationToken)
     {
-        var remaining = desired.ToDictionary(value => value, RequestRules.TermComparer);
-        foreach (var item in current.ToArray())
-        {
-            if (remaining.Remove(getValue(item), out var value))
-            {
-                setValue(item, value);
-            }
-            else
-            {
-                dbContext.Remove(item);
-            }
-        }
+        dbContext.WatchlistAliases.AddRange((await DistinctAsync(aliases, cancellationToken))
+            .Select(alias => new WatchlistAlias { WatchlistEntryId = entryId, Alias = alias }));
+        dbContext.ExcludedTopics.AddRange((await DistinctAsync(topics, cancellationToken))
+            .Select(topic => new ExcludedTopic { WatchlistEntryId = entryId, Topic = topic }));
+    }
 
-        dbContext.AddRange(remaining.Values.Select(create));
+    // .NET and SQL Server disagree on which strings are equal, and the unique indexes follow SQL Server.
+    private Task<List<string>> DistinctAsync(IEnumerable<string?> terms, CancellationToken cancellationToken)
+    {
+        var json = JsonSerializer.Serialize(terms.Select(term => term!.Trim()));
+        return dbContext.Database
+            .SqlQuery<string>(
+                $"""
+                SELECT [Value]
+                FROM (
+                    SELECT [value] AS [Value],
+                        CAST([key] AS int) AS [Position],
+                        ROW_NUMBER() OVER (
+                            PARTITION BY [value] COLLATE DATABASE_DEFAULT
+                            ORDER BY CAST([key] AS int)) AS [Occurrence]
+                    FROM OPENJSON({json})
+                ) AS [Terms]
+                WHERE [Occurrence] = 1
+                ORDER BY [Position]
+                """)
+            .ToListAsync(cancellationToken);
     }
 
     // No unique index covers watchlist targets, so writes take a lock to keep out duplicates.
