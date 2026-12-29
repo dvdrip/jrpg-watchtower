@@ -379,8 +379,7 @@ public sealed class NewsProcessingService(
                 .OrderByDescending(source => source.ReliabilityLevel)
                 .FirstOrDefault();
             var matchingItemSources = item.Sources
-                .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl)
-                    .Equals(normalizedUrl, StringComparison.OrdinalIgnoreCase))
+                .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl) == normalizedUrl)
                 .ToArray();
 
             return new TrustedSourceDto(

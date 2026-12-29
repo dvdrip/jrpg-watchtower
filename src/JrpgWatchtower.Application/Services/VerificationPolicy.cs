@@ -30,13 +30,13 @@ public static class VerificationPolicy
 
         var reportedSourceUrls = research.Sources
             .Select(source => SourceUrl.Normalize(source.Url))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(StringComparer.Ordinal);
         var trustedSourcesByUrl = trustedSources
             .Where(source =>
                 Enum.IsDefined(source.Reliability) &&
                 reportedSourceUrls.Contains(SourceUrl.Normalize(source.Url)))
-            .GroupBy(source => SourceUrl.Normalize(source.Url), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(source => SourceUrl.Normalize(source.Url), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         if (!trustedSourcesByUrl.Values.Any(source => source.IsPrimarySource))
         {
