@@ -21,9 +21,10 @@ public static class NewsMetadataNormalizer
 
     public static string NormalizeUrl(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            throw new ArgumentException("The source URL must be absolute.", nameof(url));
+            throw new ArgumentException("The source URL must be an absolute HTTP(S) URL.", nameof(url));
         }
 
         var path = uri.AbsolutePath.TrimEnd('/');

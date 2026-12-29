@@ -1,0 +1,80 @@
+using System.Net;
+using JrpgWatchtower.Infrastructure.NewsSources;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace JrpgWatchtower.UnitTests.NewsSources;
+
+public class RssNewsSourceProviderTests
+{
+    private const string Feed =
+        """
+        <rss version="2.0"><channel><title>t</title><link>https://a.test</link><description>d</description>
+        <item><title>News</title><link>https://a.test/news</link></item></channel></rss>
+        """;
+
+    [Fact]
+    public async Task RetrieveAsync_RetriesATimeout()
+    {
+        var handler = new StubHandler(attempt => attempt == 1
+            ? throw new TaskCanceledException("timeout")
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Feed) });
+
+        var items = await RetrieveAsync(handler, CancellationToken.None);
+
+        Assert.Single(items);
+        Assert.Equal(2, handler.Attempts);
+    }
+
+    [Fact]
+    public async Task RetrieveAsync_ThrowsTheTimeoutOfTheLastAttempt()
+    {
+        var handler = new StubHandler(_ => throw new TaskCanceledException("timeout"));
+
+        var exception = await Assert.ThrowsAsync<TaskCanceledException>(
+            () => RetrieveAsync(handler, CancellationToken.None));
+
+        Assert.Equal("timeout", exception.Message);
+        Assert.Equal(3, handler.Attempts);
+    }
+
+    [Fact]
+    public async Task RetrieveAsync_DoesNotTreatCallerCancellationAsATimeout()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var handler = new StubHandler(_ =>
+        {
+            cancellation.Cancel();
+            throw new TaskCanceledException("stopped by caller");
+        });
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => RetrieveAsync(handler, cancellation.Token));
+
+        Assert.Equal("stopped by caller", exception.Message);
+        Assert.Equal(1, handler.Attempts);
+    }
+
+    private static Task<IReadOnlyCollection<Application.DTOs.DiscoveredNewsDto>> RetrieveAsync(
+        StubHandler handler,
+        CancellationToken cancellationToken) =>
+        new RssNewsSourceProvider(new StubClientFactory(handler), NullLogger<RssNewsSourceProvider>.Instance)
+            .RetrieveAsync(Guid.NewGuid(), "https://a.test/feed", cancellationToken);
+
+    private sealed class StubClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class StubHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public int Attempts { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            return respond(++Attempts);
+        }
+    }
+}
