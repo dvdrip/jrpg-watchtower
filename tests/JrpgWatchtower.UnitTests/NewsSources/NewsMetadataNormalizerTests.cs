@@ -17,6 +17,8 @@ public class NewsMetadataNormalizerTests
     [InlineData("javascript:alert(1)")]
     [InlineData("data:text/html,x")]
     [InlineData("ftp://example.com/story")]
+    [InlineData("https://a\u200D.example/news")]
+    [InlineData("https://a\uFFFD.example/news")]
     [InlineData("/story")]
     public void NormalizeUrl_RejectsAnythingButHttp(string input)
     {
