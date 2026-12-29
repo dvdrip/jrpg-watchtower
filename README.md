@@ -63,9 +63,17 @@ Release builds include the dashboard in the API's `wwwroot` folder, so the API s
 
 ## Run a release
 
-Each release has three zips: `api`, `worker` and `database`. The API and worker need the ASP.NET Core 10 runtime. The worker zip is for 64-bit Windows.
+Each release has three zips for 64-bit Windows: `api`, `worker` and `database`. They need the ASP.NET Core 10 runtime.
 
-If you don't use the default LocalDB, set `ConnectionStrings:JrpgWatchtower` in the `appsettings.json` of all three. Run `migrate.exe` in the database folder before the first start and after each update.
+1. Unzip each into its own folder. If you don't use the default LocalDB, set `ConnectionStrings:JrpgWatchtower` in the `appsettings.json` of all three.
+2. Run `migrate.exe` in the database folder. Do this again after each update.
+3. To publish to Substack, install the browser once from the worker folder:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File playwright.ps1 install chromium
+   ```
+
+4. Start `JrpgWatchtower.Api.exe` and `JrpgWatchtower.Worker.exe`, each from its own folder. The API prints the dashboard address.
 
 ## Test
 
@@ -99,6 +107,8 @@ Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthiness
 ## Substack publishing
 
 The worker checks for approved or draft verified articles every 15 minutes. Configure `Substack:NewPostUrl` with the authenticated Substack post editor URL. Set `Substack:Headless=false` to allow the first browser session to complete login; the persistent profile is stored under the local application data directory by default.
+
+The worker uses Playwright's Chromium. When running from source, build first, then run `playwright.ps1 install chromium` from `src/JrpgWatchtower.Worker/bin/Debug/net10.0`.
 
 Publishing is blocked for non-verified articles, and articles stay queued while `Substack:NewPostUrl` is empty. An article only counts as published when a public post address (`/p/<slug>`) is found.
 
