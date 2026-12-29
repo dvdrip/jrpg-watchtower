@@ -12,9 +12,12 @@ public sealed record WatchlistTerms(IReadOnlyList<string> Names, IReadOnlyList<s
 /// </summary>
 public sealed class WatchlistMatcher
 {
-    // Japanese, Chinese and Korean text has no reliable spaces, so those characters never block a match.
-    private const string WordCharacter =
-        @"[\p{L}\p{N}-[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}\p{IsHangulSyllables}]]";
+    // Japanese, Chinese and Korean text has no reliable spaces, so names in those scripts match anywhere.
+    private const string Unspaced =
+        @"\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}\p{IsHangulSyllables}";
+    private const string WordCharacter = $@"[\p{{L}}\p{{N}}-[{Unspaced}]]";
+    private const string Start = $"(?:(?=[{Unspaced}])|(?<!{WordCharacter}))";
+    private const string End = $"(?:(?<=[{Unspaced}])|(?!{WordCharacter}))";
 
     private readonly List<Entry> entries;
 
@@ -48,11 +51,11 @@ public sealed class WatchlistMatcher
         return patterns.Length == 0
             ? null
             : new Regex(
-                $"(?<!{WordCharacter})(?:{string.Join('|', patterns)})(?!{WordCharacter})",
+                $"{Start}(?:{string.Join('|', patterns)}){End}",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    // Drops accents and evens out spaces, apostrophes and dashes.
+    // Drops accents and trademark signs, and evens out spaces, apostrophes and dashes.
     private static string Normalize(string text)
     {
         var result = new StringBuilder(text.Length);
@@ -71,7 +74,10 @@ public sealed class WatchlistMatcher
 
             switch (char.GetUnicodeCategory(character))
             {
-                case UnicodeCategory.NonSpacingMark:
+                // The Japanese voicing marks change the letter, so they are not accents.
+                case UnicodeCategory.NonSpacingMark when character is not ('\u3099' or '\u309a'):
+                    break;
+                case UnicodeCategory.OtherSymbol when character is '™' or '®':
                     break;
                 case UnicodeCategory.DashPunctuation:
                     result.Append('-');
