@@ -89,13 +89,12 @@ For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/Jr
 
 ## RSS discovery
 
-The worker runs RSS discovery every 30 minutes through Hangfire. Add active RSS news sources to the `NewsSources` table with:
+The worker runs RSS discovery every 30 minutes through Hangfire. Add news sources on the dashboard's Sources page:
 
-- `SourceType = 0` (`Rss`)
-- `IsActive = true`
-- a valid `FeedUrl`
-- `ReliabilityLevel` set according to the source
-- `WebsiteUrl` set to the part of the site the source controls, such as `https://videos.example/@studio` on a shared host. The path is case-sensitive, and only pages below it count as that source
+- **Type:** RSS, which also covers Atom feeds
+- **Feed URL:** the address of the feed
+- **Reliability:** Official only for feeds the publisher controls
+- **Website URL:** the part of the site the source controls, such as `https://videos.example/@studio` on a shared host. The path is case-sensitive, and only pages below it count as that source
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
 
