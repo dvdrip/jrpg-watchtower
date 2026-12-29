@@ -1,3 +1,4 @@
+using System.Data.Common;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Core.Entities;
@@ -49,12 +50,14 @@ public sealed class RssDiscoveryService(
                         ingested++;
                     }
                 }
-                catch (DbUpdateException exception) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception exception) when (
+                    !cancellationToken.IsCancellationRequested &&
+                    (exception is DbUpdateException || exception.GetBaseException() is not DbException))
                 {
                     logger.LogWarning(
                         exception,
                         "Unable to save RSS item {SourceUrl} from source {SourceId}",
-                        item.SourceUrl,
+                        item?.SourceUrl,
                         source.Id);
                 }
                 finally

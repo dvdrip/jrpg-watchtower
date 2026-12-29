@@ -25,6 +25,16 @@ public static class SourceUrl
             throw new ArgumentException("The source URL must be an absolute HTTP(S) URL.", nameof(url));
         }
 
+        string host;
+        try
+        {
+            host = uri.IdnHost.ToLowerInvariant();
+        }
+        catch (UriFormatException exception)
+        {
+            throw new ArgumentException("The source URL has an invalid host.", nameof(url), exception);
+        }
+
         var path = uri.AbsolutePath.TrimEnd('/');
         if (string.IsNullOrEmpty(path))
         {
@@ -40,7 +50,6 @@ public static class SourceUrl
                 : pair[0]);
 
         var query = string.Join("&", queryPairs);
-        var host = uri.IdnHost.ToLowerInvariant();
         var port = uri.IsDefaultPort ? string.Empty : $":{uri.Port.ToString(CultureInfo.InvariantCulture)}";
         return $"{uri.Scheme}://{host}{port}{path}{(query.Length > 0 ? $"?{query}" : "")}";
     }

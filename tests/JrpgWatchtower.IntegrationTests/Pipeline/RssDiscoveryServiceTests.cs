@@ -1,3 +1,4 @@
+using System.Data.Common;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Core.Entities;
@@ -74,6 +75,27 @@ public class RssDiscoveryServiceTests : PipelineTest
                 .ToArrayAsync()));
         Assert.Equal(2, await QueryAsync(context =>
             context.NewsSources.CountAsync(source => source.LastCheckedAt != null)));
+    }
+
+    [SqlTheory]
+    [InlineData("https://a\u200D.example/news")]
+    [InlineData(null)]
+    public async Task UnusableItemOnlyAffectsItself(string? url)
+    {
+        await SeedAsync(Source("a"));
+        var provider = new StubProvider(_ =>
+            [Item("https://a.test/before"), url is null ? null! : Item(url), Item("https://a.test/after")]);
+
+        Assert.Equal(2, await DiscoverAsync(provider));
+    }
+
+    [SqlFact]
+    public async Task FailingDatabaseFailsTheRun()
+    {
+        await SeedAsync(Source("a"));
+        var provider = new StubProvider(_ => [Item("https://a.test/story")]);
+
+        await Assert.ThrowsAnyAsync<DbException>(() => DiscoverAsync(provider, new FailingItemQuery()));
     }
 
     [SqlFact]
@@ -174,6 +196,18 @@ public class RssDiscoveryServiceTests : PipelineTest
             return Task.FromResult<IReadOnlyCollection<DiscoveredNewsDto>>(retrieve(feedUrl));
         }
     }
+
+    private sealed class FailingItemQuery : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains("[NewsItems]") ? throw new DatabaseDownException() : new(result);
+    }
+
+    private sealed class DatabaseDownException : DbException;
 
     private sealed class CompetingInsert(Func<Task> insert) : SaveChangesInterceptor
     {
