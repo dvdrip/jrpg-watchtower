@@ -8,6 +8,18 @@ updates:
       dotnet:
         patterns: ["*"]
         update-types: [minor, patch]
+    # These follow the .NET version, so they move to a new major together with the app.
+    ignore:
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Microsoft.Extensions.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: dotnet-ef
+        update-types: ["version-update:semver-major"]
+      - dependency-name: System.*
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /src/JrpgWatchtower.Web
     schedule:
