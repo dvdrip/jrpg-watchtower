@@ -48,6 +48,51 @@ public class ArticleWritingPipelineTests
         Assert.Contains(url, writer.Request.Content.Sources.Select(source => source.Url));
     }
 
+    [Fact]
+    public async Task GenerateAsync_KeepsUntrustedSourcesFromTheWriter()
+    {
+        const string url = "https://publisher.example/announcement";
+        const string invented = "https://publisher.example/invented";
+        var writer = new StubArticleWriter();
+        var research = Research(url, isRumor: false) with
+        {
+            Claims = [new("The publisher announced a new game.", true, [url, invented])],
+            Sources = [new(url, "Official announcement", null), new(invented, "Invented", null)]
+        };
+
+        await new ArticleWritingPipeline(writer).GenerateAsync(
+            "Announcement",
+            research,
+            [
+                new TrustedSourceDto(url, ReliabilityLevel.Official, true, false),
+                new TrustedSourceDto(invented, ReliabilityLevel.Low, false, false)
+            ],
+            Editorial(),
+            90,
+            70,
+            65);
+
+        var content = writer.Request!.Content;
+        Assert.Equal([url], content.Sources.Select(source => source.Url));
+        Assert.Equal([url], content.ConfirmedClaims.Single().SupportingSourceUrls);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_RejectsASubtitleThatDoesNotFitItsColumn()
+    {
+        const string url = "https://publisher.example/announcement";
+        var pipeline = new ArticleWritingPipeline(new StubArticleWriter { Subtitle = new string('x', 501) });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => pipeline.GenerateAsync(
+            "Announcement",
+            Research(url, isRumor: false),
+            [new TrustedSourceDto(url, ReliabilityLevel.Official, true, false)],
+            Editorial(),
+            90,
+            70,
+            65));
+    }
+
     private static StoryResearchResponse Research(string url, bool isRumor)
     {
         return new StoryResearchResponse(
@@ -66,6 +111,7 @@ public class ArticleWritingPipelineTests
 
     private sealed class StubArticleWriter : IArticleWritingService
     {
+        public string? Subtitle { get; init; }
         public bool WasCalled { get; private set; }
         public VerifiedArticleWritingRequest? Request { get; private set; }
 
@@ -78,7 +124,7 @@ public class ArticleWritingPipelineTests
             var sourceUrl = request.Content.Sources.First().Url;
             return Task.FromResult(new ArticleWritingResponse(
                 "A new JRPG announced",
-                null,
+                Subtitle,
                 $"The publisher made an announcement. [Source]({sourceUrl})",
                 "test-writer"));
         }
