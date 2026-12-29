@@ -29,17 +29,18 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - run: |
           dotnet publish src/JrpgWatchtower.Api -c Release -o out/api
           dotnet publish src/JrpgWatchtower.Worker -c Release -o out/worker
       - name: Build the dashboard
         working-directory: src/JrpgWatchtower.Web
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-            npm run build
-            cp -r dist ../../out/web
-          fi
+          npm ci
+          npm run build
+          cp -r dist ../../out/api/wwwroot
       - run: |
           mkdir packages
           cd out
