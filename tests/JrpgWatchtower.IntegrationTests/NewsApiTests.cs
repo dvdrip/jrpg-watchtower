@@ -36,6 +36,23 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
+    public async Task List_SortsByPublishDateUnlessItIsMissingOrInTheFuture()
+    {
+        var old = News("Old", Now.AddHours(3));
+        old.PublishedAt = Now.AddDays(-5);
+        var recent = News("Recent", Now.AddHours(3));
+        recent.PublishedAt = Now.AddHours(1);
+        var undated = News("Undated", Now.AddHours(2));
+        var future = News("Future", Now);
+        future.PublishedAt = Now.AddDays(30);
+        await Fixture.SeedAsync(old, recent, undated, future);
+
+        var page = await GetAsync(Url);
+
+        Assert.Equal(["Undated", "Recent", "Future", "Old"], Strings(page.GetProperty("items"), "title"));
+    }
+
+    [Fact]
     public async Task List_DefaultsToFirstTwenty()
     {
         var page = await GetAsync(Url);

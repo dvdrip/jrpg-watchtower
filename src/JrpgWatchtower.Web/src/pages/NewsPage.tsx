@@ -53,7 +53,7 @@ export function NewsPage() {
           item.relevanceScore
         ),
     },
-    { header: 'Discovered', cell: (item) => <Time value={item.discoveredAt} /> },
+    { header: 'Published', cell: (item) => <Time value={item.publishedAt} empty="Unknown" /> },
   ];
 
   return (

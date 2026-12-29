@@ -77,6 +77,42 @@ public class RssNewsSourceProviderTests
             item => Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), item.PublishedAt));
     }
 
+    [Fact]
+    public async Task RetrieveAsync_TurnsAnHtmlDescriptionIntoText()
+    {
+        var feed = Feed.Replace(
+            "</item>",
+            "<description><![CDATA[<img src=\"https://a.test/a.jpg\"> Tom &amp; Jerry&#8217;s RPG &lt;3 &hellip;]]></description></item>");
+
+        Assert.Equal("Tom & Jerry\u2019s RPG <3 \u2026", await RetrieveDescriptionAsync(feed));
+    }
+
+    [Theory]
+    [InlineData("", "From content")]
+    [InlineData("<summary>From summary</summary>", "From summary")]
+    public async Task RetrieveAsync_UsesAtomContentWhenThereIsNoSummary(string summary, string expected)
+    {
+        var feed =
+            $"""
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>t</title><id>f</id><updated>2026-12-01T10:00:00Z</updated>
+            <entry><title>News</title><id>1</id><updated>2026-12-01T10:00:00Z</updated>
+            <link rel="alternate" href="https://a.test/news"/>{summary}
+            <content type="html">&lt;p&gt;From content&lt;/p&gt;</content></entry></feed>
+            """;
+
+        Assert.Equal(expected, await RetrieveDescriptionAsync(feed));
+    }
+
+    private static async Task<string?> RetrieveDescriptionAsync(string feed)
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(feed)
+        });
+
+        return Assert.Single(await RetrieveAsync(handler, CancellationToken.None)).Description;
+    }
+
     private static Task<IReadOnlyCollection<Application.DTOs.DiscoveredNewsDto>> RetrieveAsync(
         StubHandler handler,
         CancellationToken cancellationToken) =>
