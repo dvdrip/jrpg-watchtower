@@ -124,6 +124,31 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
+    public async Task List_PagesAndFiltersWatchlistNews()
+    {
+        var failed = News("Ys 2", Now.AddHours(2));
+        failed.ProcessingStatus = ProcessingStatus.Failed;
+        await Fixture.SeedAsync(
+            new WatchlistEntry { Game = new Game { Title = "Ys" } },
+            News("Ys 1", Now.AddHours(1)),
+            failed,
+            News("Ys 3", Now.AddHours(3)),
+            News("Other", Now.AddHours(4)));
+
+        var first = await GetAsync($"{Url}?watchlistOnly=true&pageSize=2");
+        var second = await GetAsync($"{Url}?watchlistOnly=true&pageSize=2&page=2");
+        var beyond = await GetAsync($"{Url}?watchlistOnly=true&pageSize=100&page={int.MaxValue}");
+        var filtered = await GetAsync($"{Url}?watchlistOnly=true&search=2&processingStatus=Failed");
+
+        Assert.Equal(["Ys 3", "Ys 2"], Strings(first.GetProperty("items"), "title"));
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(["Ys 1"], Strings(second.GetProperty("items"), "title"));
+        Assert.Empty(beyond.GetProperty("items").EnumerateArray());
+        Assert.Equal(3, beyond.GetProperty("totalCount").GetInt32());
+        Assert.Equal(["Ys 2"], Strings(filtered.GetProperty("items"), "title"));
+    }
+
+    [Fact]
     public async Task List_ShowsNoWatchlistNewsWhenTheWatchlistIsEmpty()
     {
         await Fixture.SeedAsync(News("Story"));

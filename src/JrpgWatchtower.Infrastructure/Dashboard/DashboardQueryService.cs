@@ -34,6 +34,18 @@ public sealed class DashboardQueryService(
         publication.PublishedAt,
         publication.LastError);
 
+    private static readonly Expression<Func<NewsItem, NewsListItemDto>> NewsProjection = item => new NewsListItemDto(
+        item.Id,
+        item.Title,
+        item.OriginalUrl,
+        item.PublishedAt,
+        item.DiscoveredAt,
+        item.Category,
+        item.RelevanceScore,
+        item.VerificationStatus,
+        item.ProcessingStatus,
+        item.Sources.Select(source => source.NewsSource.Name).ToList());
+
     public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
         var since = DateTimeOffset.UtcNow.AddHours(-24);
@@ -77,29 +89,14 @@ public sealed class DashboardQueryService(
             items = items.Where(item => item.Title.Contains(search));
         }
 
-        if (query.WatchlistOnly == true)
-        {
-            items = OnWatchlist(items);
-        }
+        // A missing or future publish date falls back to when the story was found.
+        var ordered = items
+            .OrderByDescending(item => item.PublishedAt < item.DiscoveredAt ? item.PublishedAt : item.DiscoveredAt)
+            .ThenBy(item => item.Id);
 
-        var page = await ToPageAsync(
-            // A missing or future publish date falls back to when the story was found.
-            items
-                .OrderByDescending(item => item.PublishedAt < item.DiscoveredAt ? item.PublishedAt : item.DiscoveredAt)
-                .ThenBy(item => item.Id),
-            item => new NewsListItemDto(
-                item.Id,
-                item.Title,
-                item.OriginalUrl,
-                item.PublishedAt,
-                item.DiscoveredAt,
-                item.Category,
-                item.RelevanceScore,
-                item.VerificationStatus,
-                item.ProcessingStatus,
-                item.Sources.Select(source => source.NewsSource.Name).ToList()),
-            query,
-            cancellationToken);
+        var page = query.WatchlistOnly == true
+            ? await ToWatchlistPageAsync(ordered, query, cancellationToken)
+            : await ToPageAsync(ordered, NewsProjection, query, cancellationToken);
 
         return page with
         {
@@ -107,33 +104,52 @@ public sealed class DashboardQueryService(
         };
     }
 
-    // Matches names as whole words, so the alias "FF" does not match "offer". Source names count
-    // too, because a game's own feed often leaves its name out of the title.
-    private IQueryable<NewsItem> OnWatchlist(IQueryable<NewsItem> items)
+    // Names are matched here rather than in SQL, where LIKE is slow and treats characters such as ™ as letters.
+    private async Task<PagedResult<NewsListItemDto>> ToWatchlistPageAsync(
+        IQueryable<NewsItem> ordered,
+        NewsQuery query,
+        CancellationToken cancellationToken)
     {
-        var entries = dbContext.WatchlistEntries.Where(entry => entry.IsActive);
-        var patterns = entries
-            .Select(entry => new { EntryId = entry.Id, Text = entry.Game != null ? entry.Game.Title : entry.Franchise!.Name, IsExcluded = false })
-            .Concat(entries.SelectMany(entry => entry.Aliases, (entry, alias) => new { EntryId = entry.Id, Text = alias.Alias, IsExcluded = false }))
-            .Concat(entries.SelectMany(entry => entry.ExcludedTopics, (entry, topic) => new { EntryId = entry.Id, Text = topic.Topic, IsExcluded = true }))
-            .Select(term => new
+        var entries = await dbContext.WatchlistEntries
+            .AsNoTracking()
+            .Where(entry => entry.IsActive)
+            .Select(entry => new
             {
-                term.EntryId,
-                term.IsExcluded,
-                Like = "%[^a-z0-9]"
-                    + term.Text.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]").Replace("’", "'")
-                    + "[^a-z0-9]%"
-            });
+                Name = entry.Game != null ? entry.Game.Title : entry.Franchise!.Name,
+                Aliases = entry.Aliases.Select(alias => alias.Alias).ToList(),
+                Topics = entry.ExcludedTopics.Select(topic => topic.Topic).ToList()
+            })
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        var sourceNames = await dbContext.NewsSources
+            .ToDictionaryAsync(source => source.Id, source => source.Name, cancellationToken);
+        var matcher = new WatchlistMatcher(
+            entries.Select(entry => new WatchlistTerms([entry.Name, .. entry.Aliases], entry.Topics)),
+            sourceNames);
 
-        return items.Where(item => patterns.Any(name =>
-            !name.IsExcluded
-            && (EF.Functions.Like(" " + item.Title.Replace("’", "'") + " ", name.Like)
-                || item.Sources.Any(source =>
-                    EF.Functions.Like(" " + source.NewsSource.Name.Replace("’", "'") + " ", name.Like)))
-            && !patterns.Any(topic =>
-                topic.IsExcluded
-                && topic.EntryId == name.EntryId
-                && EF.Functions.Like(" " + item.Title.Replace("’", "'") + " ", topic.Like))));
+        var sourceIds = matcher.MatchingSourceIds;
+        var sourcesByItem = (await dbContext.NewsItemSources
+                .Where(source => sourceIds.Contains(source.NewsSourceId))
+                .Select(source => new { source.NewsItemId, source.NewsSourceId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(source => source.NewsItemId, source => source.NewsSourceId);
+
+        var stories = await ordered.Select(item => new { item.Id, item.Title }).ToListAsync(cancellationToken);
+        var matches = stories
+            .Where(story => matcher.IsMatch(story.Title, sourcesByItem[story.Id]))
+            .Select(story => story.Id)
+            .ToList();
+
+        var offset = (long)(query.Page - 1) * query.PageSize;
+        var ids = offset >= matches.Count ? [] : matches.Skip((int)offset).Take(query.PageSize).ToList();
+        var items = await dbContext.NewsItems
+            .AsNoTracking()
+            .Where(item => ids.Contains(item.Id))
+            .Select(NewsProjection)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<NewsListItemDto>(
+            items.OrderBy(item => ids.IndexOf(item.Id)).ToArray(), query.Page, query.PageSize, matches.Count);
     }
 
     public async Task<NewsDetailDto?> GetNewsItemAsync(Guid id, CancellationToken cancellationToken = default)
