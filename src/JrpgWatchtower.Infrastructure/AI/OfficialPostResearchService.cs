@@ -99,7 +99,7 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
     }
 
     // Feeds often drop the line break between paragraphs, as in "until May.Next week". Leaving two sentences
-    // together is harmless, but cutting one at "vs. Sin" or "U.S. release" could change what it says.
-    [GeneratedRegex("""\r?\n+|(?<=[.!?…]["”’)]*)(?<!\b(?:[Vv]s|Mr|Mrs|Ms|Dr|St|No|\p{Lu})\.)\s+(?!\p{Ll})|(?<=\p{Ll}{3}[.!?…]+["”’)]*)(?=\p{Lu})""")]
+    // together is harmless, but cutting one at "vs. Sin", "Nov. 12", a wrapped line or the end of a quote could change what it says.
+    [GeneratedRegex("""\n\s*\n|(?<=[.!?…])(?<!\b(?:[Vv]s|Mr|Mrs|Ms|Dr|Jr|Sr|St|No|Vol|Ver|Inc|Ltd|Co|Corp|\p{Lu})\.)\s+(?![\p{Ll}\d])|(?<=\p{Ll}{3}[.!?…]+)(?=\p{Lu})""")]
     private static partial Regex SentenceEnd();
 }

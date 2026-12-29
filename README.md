@@ -117,7 +117,7 @@ The worker needs an AI to write articles. Without one, stories stay queued. Sett
 
 ### What the free AIs write about
 
-OpenAI searches the web to check a story. The free ones can't, so they only write from official posts: stories where every source is marked Official, that match your watchlist and are at most 14 days old. The AI picks sentences from the post, and only those sentences count as facts for the article. Stories that were already researched are finished too. Other stories stay in the news list, but don't become articles.
+OpenAI searches the web to check a story. The free ones can't, so they only write from official posts: stories where every source is marked Official, that match your watchlist and are at most 14 days old. The AI picks sentences from the post, and only those sentences count as facts for the article. Stories that were already started can be older. Other stories stay in the news list, but don't become articles.
 
 The AI services validate all responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
 

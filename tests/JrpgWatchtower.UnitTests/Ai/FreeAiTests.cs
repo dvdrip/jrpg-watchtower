@@ -147,7 +147,11 @@ public class FreeAiTests
 
     [Theory]
     [InlineData("It starts today.Next week it ends.", "It starts today.", "Next week it ends.")]
-    [InlineData("It starts today\nNext week it ends", "It starts today", "Next week it ends")]
+    [InlineData("It starts today\r\n\r\nNext week it ends", "It starts today", "Next week it ends")]
+    [InlineData("It starts today.\nNext week it ends.", "It starts today.", "Next week it ends.")]
+    [InlineData("We are not saying it\nWill launch in May.", "We are not saying it\nWill launch in May.")]
+    [InlineData("A site says \"It is cancelled.\" That is false.", "A site says \"It is cancelled.\" That is false.")]
+    [InlineData("It won't be playable after Nov. 12 on PC.", "It won't be playable after Nov. 12 on PC.")]
     [InlineData("It's not Yuna vs. Sin this time. Really!", "It's not Yuna vs. Sin this time.", "Really!")]
     [InlineData("Version 1.10 is not on Steam.com yet", "Version 1.10 is not on Steam.com yet")]
     [InlineData("It is not out in the U.S. Sorry", "It is not out in the U.S. Sorry")]
