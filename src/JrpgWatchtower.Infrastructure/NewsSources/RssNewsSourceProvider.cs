@@ -57,11 +57,6 @@ public sealed class RssNewsSourceProvider(
 
                 var items = feed.Items.Select(item =>
                 {
-                    var sourceUrl = item.Links
-                        .FirstOrDefault(link => link.RelationshipType == "alternate")
-                        ?.Uri.ToString()
-                        ?? item.Id;
-
                     // Atom feeds can have the text in the content instead of the summary.
                     var description = string.IsNullOrWhiteSpace(item.Summary?.Text)
                         ? (item.Content as TextSyndicationContent)?.Text
@@ -70,7 +65,7 @@ public sealed class RssNewsSourceProvider(
                     return new DiscoveredNewsDto(
                         item.Title?.Text?.Trim() ?? NewsMetadataNormalizer.UntitledTitle,
                         description is null ? null : HtmlToText(description),
-                        sourceUrl,
+                        ReadLink(item, response.RequestMessage?.RequestUri ?? feedUri),
                         ReadPublishDate(item));
                 }).Where(item => !string.IsNullOrWhiteSpace(item.SourceUrl))
                     .ToArray();
@@ -118,6 +113,34 @@ public sealed class RssNewsSourceProvider(
 
         result.Position = 0;
         return result;
+    }
+
+    private static string ReadLink(SyndicationItem item, Uri feedUri)
+    {
+        // An Atom link without a rel means the same as "alternate".
+        foreach (var link in item.Links.Where(link => link.RelationshipType is null or "" or "alternate"))
+        {
+            // Without a link, an RSS item's guid shows up here. A relative one is not an address.
+            var href = link.Uri?.OriginalString.Trim();
+            if (string.IsNullOrEmpty(href) || (href == item.Id?.Trim() && !link.Uri!.IsAbsoluteUri))
+            {
+                continue;
+            }
+
+            // Links may be relative to xml:base, which may itself be relative to the feed.
+            var baseUri = feedUri;
+            if (link.BaseUri is not null && Uri.TryCreate(feedUri, link.BaseUri.OriginalString, out var xmlBase))
+            {
+                baseUri = xmlBase;
+            }
+
+            if (Uri.TryCreate(baseUri, href, out var address))
+            {
+                return address.ToString();
+            }
+        }
+
+        return item.Id ?? string.Empty;
     }
 
     private static DateTimeOffset? ReadPublishDate(SyndicationItem item)
