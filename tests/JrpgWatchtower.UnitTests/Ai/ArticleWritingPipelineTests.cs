@@ -49,6 +49,35 @@ public class ArticleWritingPipelineTests
     }
 
     [Fact]
+    public async Task GenerateAsync_KeepsUntrustedSourcesFromTheWriter()
+    {
+        const string url = "https://publisher.example/announcement";
+        const string invented = "https://publisher.example/invented";
+        var writer = new StubArticleWriter();
+        var research = Research(url, isRumor: false) with
+        {
+            Claims = [new("The publisher announced a new game.", true, [url, invented])],
+            Sources = [new(url, "Official announcement", null), new(invented, "Invented", null)]
+        };
+
+        await new ArticleWritingPipeline(writer).GenerateAsync(
+            "Announcement",
+            research,
+            [
+                new TrustedSourceDto(url, ReliabilityLevel.Official, true, false),
+                new TrustedSourceDto(invented, ReliabilityLevel.Low, false, false)
+            ],
+            Editorial(),
+            90,
+            70,
+            65);
+
+        var content = writer.Request!.Content;
+        Assert.Equal([url], content.Sources.Select(source => source.Url));
+        Assert.Equal([url], content.ConfirmedClaims.Single().SupportingSourceUrls);
+    }
+
+    [Fact]
     public async Task GenerateAsync_RejectsASubtitleThatDoesNotFitItsColumn()
     {
         const string url = "https://publisher.example/announcement";
