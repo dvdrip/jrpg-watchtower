@@ -46,7 +46,7 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 `NewsListItemDto`: `{ id, title, originalUrl, publishedAt: string | null, discoveredAt, category, relevanceScore, verificationStatus, processingStatus, sourceNames: string[] }`
 
-- `GET /api/news?processingStatus=&verificationStatus=&search=&page=&pageSize=` -> paged, newest `discoveredAt` first; `search` matches title
+- `GET /api/news?processingStatus=&verificationStatus=&search=&page=&pageSize=` -> paged, newest `discoveredAt` first; `search` matches title, at most 500 characters (400 above that)
 - `GET /api/news/{id}` -> `NewsListItemDto` plus `{ description: string | null, sources: { name, url, title: string | null, isPrimarySource, isIndependentConfirmation }[], research: { summary, claims: { statement, isConfirmed, supportingSourceUrls: string[] }[], sources: { title, url }[], confidenceScore, verificationStatus, completedAt: string | null } | null, articleId: string | null, jobs: JobDto[] }`, or 404
 
 ## Articles
