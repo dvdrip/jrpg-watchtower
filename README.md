@@ -2,18 +2,20 @@
 
 JRPG Watchtower is a self-hosted .NET application that discovers, verifies, writes, and publishes JRPG news.
 
-## v0.1 status
+## Status
 
-The foundation is implemented:
+RSS discovery, AI verification and writing, Substack publishing and the dashboard are built and covered by automated tests. There is no release yet.
 
-- .NET 10 modular monolith solution
-- Core game, franchise, watchlist, news, article, publication, and processing entities
-- Entity Framework Core SQL Server persistence
-- Initial database migration
-- ASP.NET Core API host
-- Separate Hangfire worker host
-- Unit test project
-- Architecture and development roadmap documents
+### Not tested yet
+
+- Real OpenAI requests
+- Real news feeds
+- Publishing to a live Substack account
+- The release workflow on GitHub
+
+**Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready.
+
+Report security problems through [GitHub's private form](https://github.com/dvdrip/jrpg-watchtower/security/advisories/new), not in a public issue.
 
 ## Solution layout
 
