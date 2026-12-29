@@ -13,6 +13,7 @@
 - Implement RSS source configuration and feed retrieval.
 - Normalize URLs and calculate content hashes.
 - Deduplicate discovered stories.
+- Add RSS provider abstraction and Hangfire schedule.
 
 ## Phase 3: AI Pipeline
 
