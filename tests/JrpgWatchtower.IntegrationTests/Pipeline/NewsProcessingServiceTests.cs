@@ -170,6 +170,20 @@ public class NewsProcessingServiceTests : PipelineTest
     }
 
     [SqlFact]
+    public async Task ArticleWithAnUnverifiedLinkFailsVisibly()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.ExtraBody = " https://evil.test/";
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Contains("https://evil.test/", await QueryAsync(context =>
+            context.ProcessingJobs.Select(job => job.ErrorMessage).SingleAsync()));
+        Assert.False(await QueryAsync(context => context.Articles.AnyAsync()));
+    }
+
+    [SqlFact]
     public async Task ShutdownCancelsTheJobAndTheNextRunFinishesTheItem()
     {
         var item = await SeedItemAsync(ProcessingStatus.Discovered);
@@ -239,6 +253,7 @@ public class NewsProcessingServiceTests : PipelineTest
         public Action? OnClassify { get; set; }
         public Action? OnEvaluate { get; set; }
         public ResearchSourceDto? Source { get; set; }
+        public string ExtraBody { get; set; } = string.Empty;
         public Func<string, string> WritingModel { get; set; } = _ => "stub";
         public string Summary { get; set; } = "Summary";
         public int Researched { get; private set; }
@@ -283,7 +298,7 @@ public class NewsProcessingServiceTests : PipelineTest
             return Task.FromResult(new ArticleWritingResponse(
                 "Article",
                 null,
-                $"Body {request.Content.Sources.First().Url}",
+                $"Body {request.Content.Sources.First().Url}{ExtraBody}",
                 WritingModel(request.Content.OriginalTitle)));
         }
     }

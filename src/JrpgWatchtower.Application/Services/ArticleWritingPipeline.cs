@@ -1,5 +1,6 @@
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Core.Enums;
 
 namespace JrpgWatchtower.Application.Services;
 
@@ -23,11 +24,23 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
             minimumNewsworthinessScore,
             relevanceScore);
 
-        var confirmedClaims = research.Claims.Where(claim => claim.IsConfirmed).ToArray();
+        var reputableUrls = trustedSources
+            .Where(source => source.IsPrimarySource || source.Reliability >= ReliabilityLevel.High)
+            .Select(source => SourceUrl.Normalize(source.Url))
+            .ToHashSet(StringComparer.Ordinal);
+        var confirmedClaims = research.Claims
+            .Where(claim => claim.IsConfirmed)
+            .Select(claim => claim with
+            {
+                SupportingSourceUrls = claim.SupportingSourceUrls
+                    .Where(url => reputableUrls.Contains(SourceUrl.Normalize(url)))
+                    .ToArray()
+            })
+            .ToArray();
         var citedUrls = confirmedClaims
             .SelectMany(claim => claim.SupportingSourceUrls)
             .Select(SourceUrl.Normalize)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(StringComparer.Ordinal);
         var verifiedSources = research.Sources
             .Where(source => citedUrls.Contains(SourceUrl.Normalize(source.Url)))
             .ToArray();
@@ -38,11 +51,7 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
             cancellationToken);
 
         AiResponseValidator.ValidateArticleWritingResponse(response);
-        if (!verifiedSources.Any(source =>
-                response.BodyMarkdown.Contains(source.Url, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException("The generated article is incomplete or does not cite a verified source.");
-        }
+        ArticleLinkPolicy.EnsureOnlyVerifiedLinks(response, verifiedSources);
 
         return response;
     }
