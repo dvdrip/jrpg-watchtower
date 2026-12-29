@@ -117,12 +117,30 @@ public sealed class RssNewsSourceProvider(
 
     private static string ReadLink(SyndicationItem item, Uri feedUri)
     {
-        // An Atom link without a rel means the same as "alternate", and it may be relative.
-        var link = item.Links.FirstOrDefault(link =>
-            link.Uri is not null && link.RelationshipType is (null or "" or "alternate"));
-        return link is null
-            ? item.Id
-            : (link.GetAbsoluteUri() ?? new Uri(feedUri, link.Uri)).ToString();
+        // An Atom link without a rel means the same as "alternate".
+        foreach (var link in item.Links.Where(link => link.RelationshipType is null or "" or "alternate"))
+        {
+            // Without a link, an RSS item's guid shows up here. A relative one is not an address.
+            var href = link.Uri?.OriginalString.Trim();
+            if (string.IsNullOrEmpty(href) || (href == item.Id?.Trim() && !link.Uri!.IsAbsoluteUri))
+            {
+                continue;
+            }
+
+            // Links may be relative to xml:base, which may itself be relative to the feed.
+            var baseUri = feedUri;
+            if (link.BaseUri is not null && Uri.TryCreate(feedUri, link.BaseUri.OriginalString, out var xmlBase))
+            {
+                baseUri = xmlBase;
+            }
+
+            if (Uri.TryCreate(baseUri, href, out var address))
+            {
+                return address.ToString();
+            }
+        }
+
+        return item.Id ?? string.Empty;
     }
 
     private static DateTimeOffset? ReadPublishDate(SyndicationItem item)

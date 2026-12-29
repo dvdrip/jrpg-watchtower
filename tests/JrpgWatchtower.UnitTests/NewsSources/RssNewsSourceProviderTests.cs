@@ -107,7 +107,11 @@ public class RssNewsSourceProviderTests
     [InlineData("<link rel=\"self\" href=\"https://a.test/entry.xml\"/><link href=\"https://a.test/news\"/>", "https://a.test/news")]
     [InlineData("<link href=\"/news\"/>", "https://a.test/news")]
     [InlineData("<link xml:base=\"https://b.test/blog/\" href=\"news\"/>", "https://b.test/blog/news")]
+    [InlineData("<link xml:base=\"/blog/\" href=\"news\"/>", "https://a.test/blog/news")]
+    [InlineData("<link href=\"//b.test/news\"/>", "https://b.test/news")]
     [InlineData("<link/>", "tag:a.test,2026:1")]
+    [InlineData("<link href=\"\"/>", "tag:a.test,2026:1")]
+    [InlineData("<link href=\"//\"/>", "tag:a.test,2026:1")]
     public async Task RetrieveAsync_ReadsAtomLinksWithoutRel(string links, string expected)
     {
         var feed =
@@ -116,6 +120,25 @@ public class RssNewsSourceProviderTests
             <entry><title>News</title><id>tag:a.test,2026:1</id><updated>2026-12-01T10:00:00Z</updated>
             {links}</entry></feed>
             """;
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(feed)
+        });
+
+        var item = Assert.Single(await RetrieveAsync(handler, CancellationToken.None));
+
+        Assert.Equal(expected, item.SourceUrl);
+    }
+
+    [Theory]
+    [InlineData("<link>https://a.test/news</link><guid>abc123</guid>", "https://a.test/news")]
+    [InlineData("<link>/news</link><guid>abc123</guid>", "https://a.test/news")]
+    [InlineData("<link></link><guid isPermaLink=\"false\">abc123</guid>", "abc123")]
+    [InlineData("<guid>abc123</guid>", "abc123")]
+    [InlineData("<guid>https://a.test/news</guid>", "https://a.test/news")]
+    public async Task RetrieveAsync_ReadsRssLinks(string elements, string expected)
+    {
+        var feed = $"<rss version=\"2.0\"><channel><title>t</title><item><title>News</title>{elements}</item></channel></rss>";
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(feed)
