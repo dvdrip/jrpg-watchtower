@@ -113,6 +113,14 @@ public class ArticleWritingPipelineTests
     }
 
     [Fact]
+    public async Task GenerateAsync_RejectsAnOverlongBody()
+    {
+        var writer = new StubArticleWriter { ExtraText = _ => new string('x', 30_000) };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => GenerateAsync(writer));
+    }
+
+    [Fact]
     public async Task GenerateAsync_RejectsASubtitleThatDoesNotFitItsColumn()
     {
         const string url = "https://publisher.example/announcement";
