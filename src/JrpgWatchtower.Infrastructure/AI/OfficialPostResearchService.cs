@@ -1,6 +1,6 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Application.Services;
@@ -8,18 +8,16 @@ using JrpgWatchtower.Application.Services;
 namespace JrpgWatchtower.Infrastructure.AI;
 
 /// <summary>
-/// Research without web search. It only confirms what an official post says, and every confirmed claim
-/// needs a quote that really is in the post.
+/// Research without web search. The model only picks sentences from an official post, so every
+/// confirmed claim is the publisher's own words.
 /// </summary>
-public sealed class OfficialPostResearchService(IStructuredAiClient client) : IStoryResearchService
+public sealed partial class OfficialPostResearchService(IStructuredAiClient client) : IStoryResearchService
 {
-    private const int MinimumQuoteLength = 12;
-
-    private sealed record PostClaim(string Text, string Quote, bool IsConfirmed);
+    // Longer texts are cut off when they are stored.
+    private const int MaxStoredLength = 4000;
 
     private sealed record PostReading(
-        string Summary,
-        IReadOnlyCollection<PostClaim> Claims,
+        IReadOnlyCollection<int> FactSentences,
         int ConfidenceScore,
         bool HasMaterialContradiction,
         bool IsRumor);
@@ -29,25 +27,12 @@ public sealed class OfficialPostResearchService(IStructuredAiClient client) : IS
         {
           "type": "object",
           "properties": {
-            "summary": { "type": "string" },
-            "claims": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "text": { "type": "string" },
-                  "quote": { "type": "string" },
-                  "isConfirmed": { "type": "boolean" }
-                },
-                "required": ["text", "quote", "isConfirmed"],
-                "additionalProperties": false
-              }
-            },
+            "factSentences": { "type": "array", "items": { "type": "integer" } },
             "confidenceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
             "hasMaterialContradiction": { "type": "boolean" },
             "isRumor": { "type": "boolean" }
           },
-          "required": ["summary", "claims", "confidenceScore", "hasMaterialContradiction", "isRumor"],
+          "required": ["factSentences", "confidenceScore", "hasMaterialContradiction", "isRumor"],
           "additionalProperties": false
         }
         """)!;
@@ -56,66 +41,65 @@ public sealed class OfficialPostResearchService(IStructuredAiClient client) : IS
         StoryResearchRequest request,
         CancellationToken cancellationToken = default)
     {
-        var source = new ResearchSourceDto(request.OriginalUrl, request.Title, request.PublishedAt);
-        if (!request.IsOfficialPost || string.IsNullOrWhiteSpace(request.Description))
+        var sentences = request.IsOfficialPost ? SplitSentences(request.Description) : [];
+        if (sentences.Length == 0)
         {
-            return new StoryResearchResponse(
-                "There is no official text to check this story against.",
-                [new ResearchClaimDto(request.Title, false, [])],
-                [source],
-                0,
-                HasMaterialContradiction: false,
-                IsRumor: false);
+            return CreateResponse("There is no official text to check this story against.", [], 0);
         }
 
         var (reading, _) = await client.GenerateAsync<PostReading>(
             new AiRequest(
-                "The data is a post by the makers of a game. List up to 12 important facts it states, using nothing but the post. For each fact, copy the sentence or phrase that states it into quote, word for word. Set isConfirmed to true only for facts the post states as certain, and to false for hopes, teasers and speculation. Set isRumor only if the post itself says it is unconfirmed. Do not add background knowledge. Resolve words like today with publishedAt, if it is set. Keep the summary under 4000 characters.",
-                JsonSerializer.Serialize(new { request.Title, Text = request.Description, request.PublishedAt }),
+                "The data is a post by the makers of a game, split into numbered sentences. In factSentences, list the numbers of up to 12 sentences that state the most important news as certain. Also list any sentence needed to understand those correctly, such as one that limits or corrects them. Leave out greetings, jokes, hopes, teasers and speculation; the list may be empty. Set isRumor only if the post itself says its news is unconfirmed, and hasMaterialContradiction only if the post contradicts itself on something important. confidenceScore says how clearly the post states its news.",
+                JsonSerializer.Serialize(new
+                {
+                    request.Title,
+                    Sentences = sentences.Select((text, index) => new { Number = index + 1, Text = text })
+                }),
                 "official_post",
                 Schema),
             cancellationToken);
 
-        var post = Simplify($"{request.Title}\n{request.Description}");
-        var response = new StoryResearchResponse(
-            reading.Summary,
-            reading.Claims
-                .Select(claim =>
-                {
-                    var isConfirmed = claim.IsConfirmed && IsQuoted(claim.Quote, post);
-                    return new ResearchClaimDto(claim.Text, isConfirmed, isConfirmed ? [request.OriginalUrl] : []);
-                })
-                .ToArray(),
-            [source],
-            reading.ConfidenceScore,
-            reading.HasMaterialContradiction,
-            reading.IsRumor);
+        var facts = reading.FactSentences
+            .Where(number => number >= 1 && number <= sentences.Length)
+            .Distinct()
+            .Order()
+            .Select(number => sentences[number - 1])
+            .ToArray();
+        var response = facts.Length == 0
+            ? CreateResponse("The post does not state any news.", [], reading.ConfidenceScore)
+            : CreateResponse(string.Join(' ', facts), facts, reading.ConfidenceScore);
+        response = response with
+        {
+            HasMaterialContradiction = reading.HasMaterialContradiction,
+            IsRumor = reading.IsRumor
+        };
         AiResponseValidator.ValidateResearch(response);
         return response;
+
+        StoryResearchResponse CreateResponse(string summary, string[] confirmed, int confidence) => new(
+            summary,
+            confirmed.Length == 0
+                ? [new ResearchClaimDto(request.Title, false, [])]
+                : confirmed.Select(text => new ResearchClaimDto(text, true, [request.OriginalUrl])).ToArray(),
+            [new ResearchSourceDto(request.OriginalUrl, request.Title, request.PublishedAt)],
+            confidence,
+            HasMaterialContradiction: false,
+            IsRumor: false);
     }
 
-    private static bool IsQuoted(string quote, string post)
+    private static string[] SplitSentences(string? text)
     {
-        var simplified = Simplify(quote);
-        return simplified.Length >= MinimumQuoteLength && post.Contains(simplified, StringComparison.Ordinal);
+        var sentences = SentenceEnd().Split(text ?? string.Empty)
+            .Select(sentence => sentence.Trim())
+            .Where(sentence => sentence.Any(char.IsLetterOrDigit))
+            .ToArray();
+
+        // Half a sentence can say the opposite of the whole one.
+        return text?.Length >= MaxStoredLength ? sentences[..Math.Max(0, sentences.Length - 1)] : sentences;
     }
 
-    // Models often change quote marks, dashes, capitals and line breaks when they copy text.
-    private static string Simplify(string text)
-    {
-        var result = new StringBuilder(text.Length);
-        foreach (var character in text)
-        {
-            if (char.IsLetterOrDigit(character))
-            {
-                result.Append(char.ToLowerInvariant(character));
-            }
-            else if (result.Length > 0 && result[^1] != ' ')
-            {
-                result.Append(' ');
-            }
-        }
-
-        return result.ToString().Trim();
-    }
+    // Feeds often drop the line break between paragraphs, as in "until May.Next week". Leaving two sentences
+    // together is harmless, but cutting one at "vs. Sin" or "U.S. release" could change what it says.
+    [GeneratedRegex("""\r?\n+|(?<=[.!?…]["”’)]*)(?<!\b(?:[Vv]s|Mr|Mrs|Ms|Dr|St|No|\p{Lu})\.)\s+(?!\p{Ll})|(?<=\p{Ll}{3}[.!?…]+["”’)]*)(?=\p{Lu})""")]
+    private static partial Regex SentenceEnd();
 }

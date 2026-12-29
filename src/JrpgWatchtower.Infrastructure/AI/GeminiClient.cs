@@ -16,6 +16,8 @@ public sealed class GeminiOptions
 
 public sealed class GeminiClient(HttpClient httpClient, IOptions<GeminiOptions> options) : IStructuredAiClient
 {
+    private static readonly string[] KnownReasons = ["API_KEY_INVALID", "FAILED_PRECONDITION", "INVALID_ARGUMENT"];
+
     public async Task<AiOutput<T>> GenerateAsync<T>(AiRequest request, CancellationToken cancellationToken)
         where T : class
     {
@@ -42,11 +44,16 @@ public sealed class GeminiClient(HttpClient httpClient, IOptions<GeminiOptions> 
         var json = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            // Google answers 400 to a bad key, which would otherwise look like a problem with the story.
-            var status = response.StatusCode == HttpStatusCode.BadRequest && json.Contains("API_KEY_INVALID")
-                ? HttpStatusCode.Unauthorized
+            // Google answers 400 to a bad key, a blocked country or a wrong setting. None of them is the story's
+            // fault, so the status is changed to one that keeps the story queued.
+            var status = response.StatusCode == HttpStatusCode.BadRequest
+                ? HttpStatusCode.Forbidden
                 : response.StatusCode;
-            throw new HttpRequestException($"Gemini returned HTTP {(int)status} ({status}).", null, status);
+            var reason = KnownReasons.FirstOrDefault(json.Contains) ?? response.StatusCode.ToString();
+            throw new HttpRequestException(
+                $"Gemini returned HTTP {(int)response.StatusCode} ({reason}).",
+                null,
+                status);
         }
 
         using var document = JsonDocument.Parse(json);
@@ -56,10 +63,10 @@ public sealed class GeminiClient(HttpClient httpClient, IOptions<GeminiOptions> 
         }
 
         var candidate = candidates[0];
-        var reason = candidate.TryGetProperty("finishReason", out var finish) ? finish.GetString() : null;
-        if (reason != "STOP")
+        var finishReason = candidate.TryGetProperty("finishReason", out var finish) ? finish.GetString() : null;
+        if (finishReason != "STOP")
         {
-            throw new InvalidOperationException($"Gemini did not complete the response (reason: {reason ?? "missing"}).");
+            throw new InvalidOperationException($"Gemini did not complete the response (reason: {finishReason ?? "missing"}).");
         }
 
         var text = string.Concat(candidate.GetProperty("content").GetProperty("parts").EnumerateArray()
