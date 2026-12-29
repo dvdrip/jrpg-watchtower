@@ -10,7 +10,9 @@ public static class RejectedStoryQueue
         Guid newsItemId,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var updated = await dbContext.NewsItems
             .Where(item => item.Id == newsItemId &&
                            (item.ProcessingStatus == ProcessingStatus.Ignored ||
@@ -29,6 +31,9 @@ public static class RejectedStoryQueue
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 }

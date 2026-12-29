@@ -9,6 +9,7 @@ public class NewsMetadataNormalizerTests
     [InlineData("https://example.com/story?utm_source=rss#section", "https://example.com/story")]
     [InlineData("HTTPS://Example.COM/story/", "https://example.com/story")]
     [InlineData("https://example.com/story?b=2&a=1", "https://example.com/story?a=1&b=2")]
+    [InlineData("https://[2001:DB8::1]:8443/story", "https://[2001:db8::1]:8443/story")]
     public void NormalizeUrl_RemovesTrackingFragmentAndCanonicalizes(string input, string expected)
     {
         Assert.Equal(expected, NewsMetadataNormalizer.NormalizeUrl(input));
@@ -39,6 +40,10 @@ public class NewsMetadataNormalizerTests
     [InlineData("https://videos.example/@Studio/%2e%2e/@other", "https://videos.example/@Studio", false)]
     [InlineData("https://videos.example/@Studio/%2e%2e%2f@other", "https://videos.example/@Studio", false)]
     [InlineData("https://videos.example/@Studio%5c..%5c@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio/%252e%252e%252f@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio/%255C@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://[2001:db8::1]/@Studio/1", "https://[2001:db8::1]/@Studio", true)]
+    [InlineData("https://[2001:db8::1]/@Studio/1", "https://[2001:db8::2]/@Studio", false)]
     [InlineData("https://other.example/@Studio", "https://videos.example/@Studio", false)]
     [InlineData("https://videos.example/@Studio", "not a url", false)]
     [InlineData("https://videos.example/@Studio", "https://a\u200D.example/", false)]

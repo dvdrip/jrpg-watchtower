@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Services;
 
@@ -24,6 +25,8 @@ public class ArticleLinkPolicyTests
     [InlineData("[Publisher.example](https://publisher.example/news_(jp)?id=1) confirmed it")]
     [InlineData("[It](https://publisher.example/news_(jp)?id=1) follows Final Fantasy VII.The port uses Node.js, not Node.js/Deno.")]
     [InlineData("[Dr.Mario/Kirby](https://publisher.example/news_(jp)?id=1) v1.02/1.03, e.g. S.T.A.L.K.E.R. and .NET, by @studio")]
+    [InlineData("[It](https://publisher.example/news_(jp)?id=1)は発売決定。任天堂/ソニーで発売。詳細は後日。")]
+    [InlineData("[It](https://publisher.example/news_(jp)?id=1) is out in version 1.2.3.4, but wait...what/how?")]
     [InlineData("[It](https://publisher.example/news_(jp)?id=1) is announced.It is out.In stores, and/or `save.dat`")]
     public void AllowsVerifiedSources(string body)
     {
@@ -69,6 +72,16 @@ public class ArticleLinkPolicyTests
     [InlineData("Go to evil.com.")]
     [InlineData("evil.c**om**")]
     [InlineData("evil.com.Then")]
+    [InlineData("..evil.com")]
+    [InlineData("wait...evil.com")]
+    [InlineData("evil.example./login")]
+    [InlineData("192.0.2.1/login")]
+    [InlineData("192.0.2.1:8080/login")]
+    [InlineData("xn--evil-xqa.example")]
+    [InlineData("evil.xn--p1ai")]
+    [InlineData("evil。com")]
+    [InlineData("evil．example/login")]
+    [InlineData("evil｡com")]
     [InlineData("evil\\.com")]
     [InlineData("shop.evil.co.jp")]
     [InlineData("publisher.example/other")]
@@ -79,7 +92,7 @@ public class ArticleLinkPolicyTests
     {
         var body = $"[Source](<{Url}>)\n\n{addition}";
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<ArticleLinkException>(
             () => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(Article(body), [Source]));
     }
 
@@ -88,7 +101,7 @@ public class ArticleLinkPolicyTests
     [InlineData("![only an image](<https://publisher.example/news_(jp)?id=1>)")]
     public void RequiresALinkToAVerifiedSource(string body)
     {
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<ArticleLinkException>(
             () => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(Article(body), [Source]));
     }
 
@@ -97,10 +110,37 @@ public class ArticleLinkPolicyTests
     {
         var article = Article($"[Source](<{Url}>)");
 
-        Assert.Throws<InvalidOperationException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
+        Assert.Throws<ArticleLinkException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
             article with { Title = "<b>Title</b>" }, [Source]));
-        Assert.Throws<InvalidOperationException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
+        Assert.Throws<ArticleLinkException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
             article with { Subtitle = "https://evil.example/" }, [Source]));
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("a.")]
+    [InlineData("a-")]
+    [InlineData("a@")]
+    [InlineData("あ。")]
+    public void LongUnbrokenTextIsCheckedQuickly(string unit)
+    {
+        var text = string.Concat(Enumerable.Repeat(unit, 50_000 / unit.Length));
+        var stopwatch = Stopwatch.StartNew();
+
+        ArticleLinkPolicy.EnsureOnlyVerifiedLinks(Article($"[Source](<{Url}>)\n\n{text}"), [Source]);
+
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(2), $"Took {stopwatch.Elapsed}.");
+    }
+
+    [Fact]
+    public void LongUrlWithTrailingPunctuationIsRejectedQuickly()
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        Assert.Throws<ArticleLinkException>(() => ArticleLinkPolicy.EnsureOnlyVerifiedLinks(
+            Article($"[Source](<{Url}>)\n\n\\https://evil.example/{new string(')', 50_000)}"), [Source]));
+
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(2), $"Took {stopwatch.Elapsed}.");
     }
 
     private static ArticleWritingResponse Article(string body) => new("Title", null, body, "stub");
