@@ -1,0 +1,18 @@
+name: User story
+description: A new capability
+labels: [user-story]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      value: As a maintainer, I want ... so that ...
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      value: "- "
+    validations:
+      required: true
