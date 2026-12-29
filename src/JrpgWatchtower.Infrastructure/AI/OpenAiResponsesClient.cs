@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 namespace JrpgWatchtower.Infrastructure.AI;
@@ -21,7 +22,8 @@ public sealed class OpenAiResponsesClient(
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
     public async Task<T> GenerateStructuredAsync<T>(
