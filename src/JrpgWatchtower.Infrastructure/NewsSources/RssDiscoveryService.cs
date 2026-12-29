@@ -128,6 +128,14 @@ public sealed class RssDiscoveryService(
                 cancellationToken);
             if (!isLinked)
             {
+                await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+                // Locks the story, so that it can't be rejected without seeing the new source.
+                await dbContext.NewsItems
+                    .Where(newsItem => newsItem.Id == newsItemId)
+                    .ExecuteUpdateAsync(
+                        update => update.SetProperty(newsItem => newsItem.Title, newsItem => newsItem.Title),
+                        cancellationToken);
                 itemSource.NewsItemId = newsItemId;
                 dbContext.NewsItemSources.Add(itemSource);
                 await dbContext.SaveChangesAsync(cancellationToken);
@@ -135,6 +143,8 @@ public sealed class RssDiscoveryService(
                 {
                     await dbContext.RequeueRejectedStoryAsync(newsItemId, cancellationToken);
                 }
+
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return false;
