@@ -1,3 +1,4 @@
+using JrpgWatchtower.Application.Services;
 using JrpgWatchtower.Infrastructure.NewsSources;
 
 namespace JrpgWatchtower.UnitTests.NewsSources;
@@ -17,10 +18,33 @@ public class NewsMetadataNormalizerTests
     [InlineData("javascript:alert(1)")]
     [InlineData("data:text/html,x")]
     [InlineData("ftp://example.com/story")]
+    [InlineData("https://a\u200D.example/news")]
+    [InlineData("https://a\uFFFD.example/news")]
     [InlineData("/story")]
     public void NormalizeUrl_RejectsAnythingButHttp(string input)
     {
         Assert.Throws<ArgumentException>(() => NewsMetadataNormalizer.NormalizeUrl(input));
+    }
+
+    [Theory]
+    [InlineData("https://videos.example/@Studio/post/1", "https://videos.example/@Studio", true)]
+    [InlineData("https://videos.example/@Studio", "https://videos.example/@Studio/", true)]
+    [InlineData("https://VIDEOS.example/%40Studio/1", "https://videos.example/@Studio", true)]
+    [InlineData("https://videos.example/anything", "https://videos.example", true)]
+    [InlineData("https://videos.example/anything", "https://videos.example/", true)]
+    [InlineData("https://videos.example/@StudioFan", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@studio", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/watch?v=1", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio/../@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio/%2e%2e/@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio/%2e%2e%2f@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio%5c..%5c@other", "https://videos.example/@Studio", false)]
+    [InlineData("https://other.example/@Studio", "https://videos.example/@Studio", false)]
+    [InlineData("https://videos.example/@Studio", "not a url", false)]
+    [InlineData("https://videos.example/@Studio", "https://a\u200D.example/", false)]
+    public void IsWithinSite_ComparesHostAndPath(string url, string websiteUrl, bool expected)
+    {
+        Assert.Equal(expected, SourceUrl.IsWithinSite(url, websiteUrl));
     }
 
     [Fact]
