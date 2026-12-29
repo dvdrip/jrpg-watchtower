@@ -2,6 +2,7 @@ using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Services;
 using JrpgWatchtower.Infrastructure.AI;
+using JrpgWatchtower.Infrastructure.Dashboard;
 using JrpgWatchtower.Infrastructure.NewsSources;
 using JrpgWatchtower.Infrastructure.Persistence;
 using JrpgWatchtower.Infrastructure.Publishing;
@@ -54,6 +55,9 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(SubstackPublishingOptions.SectionName));
         services.AddScoped<IArticlePublishingService, SubstackPublishingService>();
         services.AddScoped<IPublishingProcessor, PublishingProcessor>();
+        services.AddScoped<IDashboardQueryService, DashboardQueryService>();
+        services.AddScoped<IWatchlistService, WatchlistService>();
+        services.AddScoped<INewsSourceService, NewsSourceService>();
 
         return services;
     }
