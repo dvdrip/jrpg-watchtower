@@ -1,0 +1,250 @@
+using System.Text.Json;
+using JrpgWatchtower.Application.DTOs;
+using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Core.Entities;
+using JrpgWatchtower.Core.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace JrpgWatchtower.IntegrationTests.Pipeline;
+
+public class NewsProcessingServiceTests : PipelineTest
+{
+    private readonly StubAi ai = new();
+
+    [SqlTheory]
+    [InlineData(ProcessingStatus.Discovered)]
+    [InlineData(ProcessingStatus.Classified)]
+    [InlineData(ProcessingStatus.Researching)]
+    public async Task UnfinishedItemWithoutAReportStartsOver(ProcessingStatus status)
+    {
+        var item = await SeedItemAsync(status);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(1, ai.Researched);
+        Assert.Equal(1, await QueryAsync(context => context.Articles.CountAsync()));
+    }
+
+    [SqlTheory]
+    [InlineData(ProcessingStatus.ResearchComplete)]
+    [InlineData(ProcessingStatus.EditorialEvaluation)]
+    [InlineData(ProcessingStatus.ReadyToWrite)]
+    public async Task UnfinishedItemWithAReportContinuesFromIt(ProcessingStatus status)
+    {
+        var item = await SeedItemAsync(status);
+        await SeedReportAsync(item, VerificationStatus.Verified);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(0, ai.Researched);
+        Assert.Equal(1, await QueryAsync(context => context.ResearchReports.CountAsync()));
+    }
+
+    [SqlFact]
+    public async Task UnverifiedReportIsNotTurnedIntoAnArticle()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.ResearchComplete);
+        await SeedReportAsync(item, VerificationStatus.Rejected);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Ignored, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(0, ai.Written);
+    }
+
+    [SqlFact]
+    public async Task VerifiedReportIsCheckedAgainAgainstTheCurrentSources()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.ReadyToWrite, ReliabilityLevel.High);
+        await SeedReportAsync(item, VerificationStatus.Verified);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(0, ai.Written);
+    }
+
+    [SqlFact]
+    public async Task ExistingArticleIsKept()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.ReadyToWrite);
+        await SeedAsync(new Article { NewsItemId = item.Id, Title = "Existing", BodyMarkdown = "Body" });
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal("Existing", await QueryAsync(context => context.Articles.Select(x => x.Title).SingleAsync()));
+    }
+
+    [SqlFact]
+    public async Task ItemInterruptedThreeTimesIsGivenUp()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Researching);
+        ProcessingStatus status;
+        var runs = 0;
+        do
+        {
+            runs++;
+            await SeedAsync(new ProcessingJob
+            {
+                NewsItemId = item.Id,
+                JobType = ProcessingJobType.Classification,
+                Status = ProcessingJobStatus.Running
+            });
+            using var cancellation = new CancellationTokenSource();
+            ai.OnClassify = cancellation.Cancel;
+            await Record.ExceptionAsync(() => RunAsync(cancellation.Token));
+            status = (await LoadAsync(item.Id)).ProcessingStatus;
+        }
+        while (status != ProcessingStatus.Failed && runs < 10);
+
+        Assert.Equal(3, runs);
+    }
+
+    [SqlFact]
+    public async Task UnsavableArticleFailsOnlyItsOwnItem()
+    {
+        var first = await SeedItemAsync(ProcessingStatus.Discovered);
+        var second = NewsItem(ProcessingStatus.Discovered);
+        second.DiscoveredAt = first.DiscoveredAt.AddMinutes(1);
+        await SeedAsync(second);
+        ai.WritingModel = title => title == first.Title ? new string('x', 201) : "stub";
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(first.Id)).ProcessingStatus);
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(second.Id)).ProcessingStatus);
+        Assert.Equal(
+            ProcessingJobStatus.Failed,
+            await QueryAsync(context => context.ProcessingJobs
+                .Where(job => job.NewsItemId == first.Id).Select(job => job.Status).SingleAsync()));
+    }
+
+    [SqlFact]
+    public async Task LongResearchSummaryIsShortenedToFitItsColumn()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.Summary = new string('x', 9000);
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(8000, await QueryAsync(context => context.ResearchReports.Select(x => x.Summary.Length).SingleAsync()));
+    }
+
+    [SqlFact]
+    public async Task ShutdownCancelsTheJobAndTheNextRunFinishesTheItem()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        using var cancellation = new CancellationTokenSource();
+        ai.OnClassify = cancellation.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(cancellation.Token));
+        Assert.Equal(
+            ProcessingJobStatus.Cancelled,
+            await QueryAsync(context => context.ProcessingJobs.Select(job => job.Status).SingleAsync()));
+
+        ai.OnClassify = null;
+        await RunAsync();
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    private Task RunAsync(CancellationToken token = default) =>
+        RunAsync<INewsProcessingService>(
+            new() { ["OpenAI:ApiKey"] = "unused" },
+            services => services
+                .AddSingleton<IStoryClassificationService>(ai)
+                .AddSingleton<IStoryResearchService>(ai)
+                .AddSingleton<IEditorialEvaluationService>(ai)
+                .AddSingleton<IArticleWritingService>(ai),
+            service => service.ProcessPendingAsync(token));
+
+    private async Task<NewsItem> SeedItemAsync(
+        ProcessingStatus status,
+        ReliabilityLevel reliability = ReliabilityLevel.Official)
+    {
+        var item = NewsItem(status);
+        await SeedAsync(
+            item,
+            new WatchlistEntry { Game = new Game { Title = "Game" }, IsActive = true },
+            new NewsSource
+            {
+                Name = "Publisher",
+                WebsiteUrl = "https://publisher.test",
+                ReliabilityLevel = reliability
+            });
+        return item;
+    }
+
+    private Task SeedReportAsync(NewsItem item, VerificationStatus status)
+    {
+        var research = StubAi.Research(item.OriginalUrl);
+        return SeedAsync(new ResearchReport
+        {
+            NewsItemId = item.Id,
+            Summary = research.Summary,
+            ClaimsJson = JsonSerializer.Serialize(research.Claims),
+            SupportingSourcesJson = JsonSerializer.Serialize(research.Sources),
+            ConfidenceScore = research.ConfidenceScore,
+            VerificationStatus = status
+        });
+    }
+
+    private Task<NewsItem> LoadAsync(Guid id) =>
+        QueryAsync(context => context.NewsItems.SingleAsync(item => item.Id == id));
+
+    private sealed class StubAi :
+        IStoryClassificationService,
+        IStoryResearchService,
+        IEditorialEvaluationService,
+        IArticleWritingService
+    {
+        public Action? OnClassify { get; set; }
+        public Func<string, string> WritingModel { get; set; } = _ => "stub";
+        public string Summary { get; set; } = "Summary";
+        public int Researched { get; private set; }
+        public int Written { get; private set; }
+
+        public static StoryResearchResponse Research(string url) => new(
+            "Summary",
+            [new ResearchClaimDto("Claim", true, [url])],
+            [new ResearchSourceDto(url, "Source", null)],
+            90,
+            false,
+            false);
+
+        public Task<StoryClassificationResponse> ClassifyAsync(
+            StoryClassificationRequest request, CancellationToken cancellationToken)
+        {
+            OnClassify?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new StoryClassificationResponse(
+                request.Watchlist.First().EntryId, NewsCategory.NewGame, 90, "Match", true));
+        }
+
+        public Task<StoryResearchResponse> ResearchAsync(
+            StoryResearchRequest request, CancellationToken cancellationToken)
+        {
+            Researched++;
+            return Task.FromResult(Research(request.OriginalUrl) with { Summary = Summary });
+        }
+
+        public Task<EditorialEvaluationResponse> EvaluateAsync(
+            EditorialEvaluationRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new EditorialEvaluationResponse(90, false, true, "Important"));
+
+        public Task<ArticleWritingResponse> WriteAsync(
+            VerifiedArticleWritingRequest request, CancellationToken cancellationToken)
+        {
+            Written++;
+            return Task.FromResult(new ArticleWritingResponse(
+                "Article",
+                null,
+                $"Body {request.Content.Sources.First().Url}",
+                WritingModel(request.Content.OriginalTitle)));
+        }
+    }
+}
