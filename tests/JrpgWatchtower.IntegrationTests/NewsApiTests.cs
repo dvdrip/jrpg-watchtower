@@ -1,0 +1,203 @@
+using System.Net;
+using System.Text.Json;
+using JrpgWatchtower.Application.DTOs;
+using JrpgWatchtower.Core.Entities;
+using JrpgWatchtower.Core.Enums;
+
+namespace JrpgWatchtower.IntegrationTests;
+
+public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
+{
+    private const string Url = "/api/news";
+
+    private static readonly string[] ListProperties =
+    [
+        "id", "title", "originalUrl", "publishedAt", "discoveredAt", "category", "relevanceScore",
+        "verificationStatus", "processingStatus", "sourceNames"
+    ];
+
+    [Fact]
+    public async Task List_PagesNewestFirst()
+    {
+        await Fixture.SeedAsync(Enumerable.Range(1, 5).Select(i => News($"Story {i}", Now.AddHours(i))).ToArray<object>());
+
+        var first = await GetAsync($"{Url}?pageSize=2");
+        var last = await GetAsync($"{Url}?page=3&pageSize=2");
+        var beyond = await GetAsync($"{Url}?page={int.MaxValue}&pageSize=100");
+
+        Assert.Equal(["Story 5", "Story 4"], Strings(first.GetProperty("items"), "title"));
+        Assert.Equal(Sorted("items", "page", "pageSize", "totalCount"), PropertyNames(first));
+        Assert.Equal(5, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(["Story 1"], Strings(last.GetProperty("items"), "title"));
+        Assert.Equal(3, last.GetProperty("page").GetInt32());
+        Assert.Equal(2, last.GetProperty("pageSize").GetInt32());
+        Assert.Empty(beyond.GetProperty("items").EnumerateArray());
+        Assert.Equal(5, beyond.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task List_DefaultsToFirstTwenty()
+    {
+        var page = await GetAsync(Url);
+
+        Assert.Equal(1, page.GetProperty("page").GetInt32());
+        Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
+        Assert.Equal(0, page.GetProperty("totalCount").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("processingStatus=Failed", "Failed one")]
+    [InlineData("processingStatus=failed&verificationStatus=", "Failed one")]
+    [InlineData("verificationStatus=Verified", "100% [real]")]
+    [InlineData("search=REMAKE", "Dragon Remake")]
+    [InlineData("search=%25", "100% [real]")]
+    [InlineData("search=%5Breal%5D", "100% [real]")]
+    [InlineData("search=remake&processingStatus=Failed", null)]
+    public async Task List_AppliesFilters(string filter, string? expected)
+    {
+        var failed = News("Failed one");
+        failed.ProcessingStatus = ProcessingStatus.Failed;
+        var verified = News("100% [real]");
+        verified.VerificationStatus = VerificationStatus.Verified;
+        await Fixture.SeedAsync(failed, verified, News("Dragon Remake"));
+
+        var page = await GetAsync($"{Url}?{filter}");
+
+        string[] titles = expected is null ? [] : [expected];
+        Assert.Equal(titles, Strings(page.GetProperty("items"), "title"));
+        Assert.Equal(titles.Length, page.GetProperty("totalCount").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("page=0")]
+    [InlineData("page=-1")]
+    [InlineData("page=abc")]
+    [InlineData("pageSize=0")]
+    [InlineData("pageSize=101")]
+    [InlineData("processingStatus=1")]
+    [InlineData("processingStatus=Nope")]
+    [InlineData("processingStatus=Failed,Ignored")]
+    [InlineData("verificationStatus=99")]
+    public async Task List_RejectsInvalidQueries(string query) =>
+        await AssertInvalidAsync(await Client.GetAsync($"{Url}?{query}"));
+
+    [Fact]
+    public async Task List_ReturnsDistinctSourceNames()
+    {
+        var item = News("Story");
+        var gematsu = Source("Gematsu");
+        item.Sources =
+        [
+            new() { NewsSource = gematsu, SourceUrl = "https://a.example/1" },
+            new() { NewsSource = gematsu, SourceUrl = "https://a.example/2" },
+            new() { NewsSource = Source("Atlus"), SourceUrl = "https://b.example" }
+        ];
+        await Fixture.SeedAsync(item);
+
+        var listed = (await GetAsync(Url)).GetProperty("items")[0];
+
+        Assert.Equal(Sorted(ListProperties), PropertyNames(listed));
+        Assert.Equal(["Atlus", "Gematsu"], Strings(listed.GetProperty("sourceNames")));
+    }
+
+    [Fact]
+    public async Task Get_ReturnsFullDetail()
+    {
+        var item = News("Story");
+        item.Description = "Text";
+        item.Category = NewsCategory.DLC;
+        item.Sources =
+        [
+            new() { NewsSource = Source("Atlus"), SourceUrl = "https://b.example", SourceTitle = "Post", IsPrimarySource = true }
+        ];
+        var article = new Article { NewsItem = item, Title = "Article", BodyMarkdown = "Body", WritingModel = "model" };
+        var report = new ResearchReport
+        {
+            NewsItem = item,
+            Summary = "Summary",
+            ClaimsJson = JsonSerializer.Serialize<IReadOnlyCollection<ResearchClaimDto>>(
+                [new("It is real", true, ["https://b.example"])]),
+            SupportingSourcesJson = JsonSerializer.Serialize<IReadOnlyCollection<ResearchSourceDto>>(
+                [new("https://b.example", "Post", Now)]),
+            ConfidenceScore = 90,
+            VerificationStatus = VerificationStatus.Verified,
+            ResearchCompletedAt = Now
+        };
+        await Fixture.SeedAsync(
+            article,
+            report,
+            new ProcessingJob { NewsItem = item, JobType = ProcessingJobType.Classification, StartedAt = Now },
+            new ProcessingJob { NewsItem = item, JobType = ProcessingJobType.Publication, StartedAt = Now.AddHours(1) },
+            new ProcessingJob { JobType = ProcessingJobType.Discovery, StartedAt = Now });
+
+        var detail = await GetAsync($"{Url}/{item.Id}");
+
+        Assert.Equal(
+            Sorted([.. ListProperties, "description", "sources", "research", "articleId", "jobs"]),
+            PropertyNames(detail));
+        Assert.Equal("Text", detail.GetProperty("description").GetString());
+        Assert.Equal("DLC", detail.GetProperty("category").GetString());
+        Assert.Equal(article.Id, detail.GetProperty("articleId").GetGuid());
+        Assert.Equal(["Publication", "Classification"], Strings(detail.GetProperty("jobs"), "jobType"));
+        AssertJson(
+            """[{"name":"Atlus","url":"https://b.example","title":"Post","isPrimarySource":true,"isIndependentConfirmation":false}]""",
+            detail.GetProperty("sources"));
+        AssertJson(
+            """
+            {"summary":"Summary","claims":[{"statement":"It is real","isConfirmed":true,"supportingSourceUrls":["https://b.example"]}],
+             "sources":[{"title":"Post","url":"https://b.example"}],"confidenceScore":90,"verificationStatus":"Verified",
+             "completedAt":"2026-12-01T12:00:00+00:00"}
+            """,
+            detail.GetProperty("research"));
+    }
+
+    [Fact]
+    public async Task Get_ReturnsNullsWithoutResearchOrArticle()
+    {
+        var item = News("Story");
+        await Fixture.SeedAsync(item);
+
+        var detail = await GetAsync($"{Url}/{item.Id}");
+
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("research").ValueKind);
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("articleId").ValueKind);
+        Assert.Empty(detail.GetProperty("jobs").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData("""{"Text":"object"}""")]
+    [InlineData("""[{"Text":5,"Url":5}]""")]
+    public async Task Get_ReturnsEmptyListsForUnusableResearchJson(string json)
+    {
+        var item = News("Story");
+        await Fixture.SeedAsync(new ResearchReport
+        {
+            NewsItem = item,
+            Summary = "Summary",
+            ClaimsJson = json,
+            SupportingSourcesJson = json
+        });
+
+        var research = (await GetAsync($"{Url}/{item.Id}")).GetProperty("research");
+
+        Assert.Equal("Summary", research.GetProperty("summary").GetString());
+        Assert.Empty(research.GetProperty("claims").EnumerateArray());
+        Assert.Empty(research.GetProperty("sources").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Get_ReturnsNotFoundForUnknownItem()
+    {
+        await AssertProblemAsync(await Client.GetAsync($"{Url}/{Guid.NewGuid()}"), HttpStatusCode.NotFound);
+        await AssertProblemAsync(await Client.GetAsync($"{Url}/not-a-guid"), HttpStatusCode.NotFound);
+    }
+
+    private static void AssertJson(string expected, JsonElement actual) =>
+        Assert.True(
+            JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(expected), actual),
+            $"Unexpected JSON: {actual}");
+}
