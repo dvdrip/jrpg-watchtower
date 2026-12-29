@@ -1,4 +1,3 @@
-using JrpgWatchtower.Worker;
 using Hangfire;
 using JrpgWatchtower.Infrastructure;
 using JrpgWatchtower.Application.Interfaces;
@@ -19,7 +18,9 @@ RecurringJob.AddOrUpdate<IRssDiscoveryService>(
     "rss-discovery",
     service => service.DiscoverAsync(CancellationToken.None),
     "*/30 * * * *");
-builder.Services.AddHostedService<Worker>();
-
+RecurringJob.AddOrUpdate<INewsProcessingService>(
+    "news-processing",
+    service => service.ProcessPendingAsync(CancellationToken.None),
+    "*/10 * * * *");
 var host = builder.Build();
 host.Run();
