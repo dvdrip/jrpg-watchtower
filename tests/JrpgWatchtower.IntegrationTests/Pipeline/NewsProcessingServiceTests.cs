@@ -213,6 +213,33 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
     }
 
+    [SqlTheory]
+    [InlineData("https://videos.test/@studio/1", ProcessingStatus.ArticleGenerated)]
+    [InlineData("https://videos.test/@other/1", ProcessingStatus.Ignored)]
+    [InlineData("https://publisher.test/fan-forum/1", ProcessingStatus.Ignored)]
+    public async Task MostSpecificConfiguredSourceDecidesTheReliability(string url, ProcessingStatus expected)
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(
+            new NewsSource
+            {
+                Name = "Studio channel",
+                WebsiteUrl = "https://videos.test/@studio",
+                ReliabilityLevel = ReliabilityLevel.Official
+            },
+            new NewsSource
+            {
+                Name = "Forum",
+                WebsiteUrl = "https://publisher.test/fan-forum",
+                ReliabilityLevel = ReliabilityLevel.Low
+            });
+        ai.Source = new ResearchSourceDto(url, "Source", null) { FoundBySearch = true };
+
+        await RunAsync();
+
+        Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
     [SqlFact]
     public async Task SearchEvidenceSurvivesAnInterruption()
     {

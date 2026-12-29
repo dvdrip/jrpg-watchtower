@@ -375,11 +375,10 @@ public sealed class NewsProcessingService(
                 return new TrustedSourceDto(researchSource.Url, ReliabilityLevel.Low, false, false);
             }
 
-            var host = new Uri(researchSource.Url).IdnHost;
             var configuredSource = newsSources
-                .Where(source => Uri.TryCreate(source.WebsiteUrl, UriKind.Absolute, out var website) &&
-                                 website.IdnHost.Equals(host, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(source => source.ReliabilityLevel)
+                .Where(source => SourceUrl.IsWithinSite(researchSource.Url, source.WebsiteUrl))
+                .OrderByDescending(source => new Uri(source.WebsiteUrl).AbsolutePath.TrimEnd('/').Length)
+                .ThenByDescending(source => source.ReliabilityLevel)
                 .FirstOrDefault();
 
             return new TrustedSourceDto(
