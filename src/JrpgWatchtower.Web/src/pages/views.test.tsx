@@ -211,6 +211,23 @@ describe('News', () => {
     expect(box).toHaveValue('ys');
   });
 
+  it('can show only news about watchlist games', async () => {
+    let query = '';
+    server.use(
+      http.get('/api/news', ({ request }) => {
+        query = new URL(request.url).search;
+        return HttpResponse.json(data.paged([]));
+      }),
+    );
+    const { user, url } = renderApp('/news?page=2');
+    await user.click(screen.getByLabelText('My games only'));
+    expect(url()).toBe('/news?watchlistOnly=true');
+    expect(await screen.findByRole('link', { name: 'watchlist' })).toHaveAttribute('href', '/watchlist');
+    expect(query).toBe('?watchlistOnly=true&page=1');
+    await user.click(screen.getByLabelText('My games only'));
+    expect(url()).toBe('/news');
+  });
+
   it('announces empty results in the same status region', async () => {
     server.use(
       http.get('/api/news', ({ request }) =>

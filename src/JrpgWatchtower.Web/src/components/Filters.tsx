@@ -25,6 +25,21 @@ export function FilterSelect({ label, value, options, onChange }: FilterSelectPr
   );
 }
 
+interface FilterCheckboxProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function FilterCheckbox({ label, checked, onChange }: FilterCheckboxProps) {
+  return (
+    <label className="filter-check">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
 interface SearchBoxProps {
   label: string;
   value: string;
