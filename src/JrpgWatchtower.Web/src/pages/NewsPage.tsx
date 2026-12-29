@@ -11,6 +11,7 @@ import { Time } from '../components/Time.tsx';
 import { enumLabel } from '../lib/format.ts';
 import { useFromHere } from '../lib/useFromHere.ts';
 import { useListParams } from '../lib/useListParams.ts';
+import { useSearchDraft } from '../lib/useSearchDraft.ts';
 
 const FILTERS = {
   processingStatus: PROCESSING_STATUSES,
@@ -19,6 +20,9 @@ const FILTERS = {
 
 export function NewsPage() {
   const { filters, search, page, setFilters } = useListParams(FILTERS);
+  const [draft, setDraft] = useSearchDraft(search);
+  const applyFilters = (changes: Record<string, string> = {}) =>
+    setFilters({ search: draft.trim(), ...changes });
   const query = useQuery(newsQuery({ ...filters, search: search || undefined, page }));
   const from = useFromHere();
 
@@ -55,18 +59,23 @@ export function NewsPage() {
   return (
     <Page title="News">
       <div className="filters">
-        <SearchBox label="Search titles" value={search} onSearch={(value) => setFilters({ search: value })} />
+        <SearchBox
+          label="Search titles"
+          value={draft}
+          onChange={setDraft}
+          onSearch={() => applyFilters()}
+        />
         <FilterSelect
           label="Stage"
           value={filters.processingStatus}
           options={PROCESSING_STATUSES}
-          onChange={(processingStatus) => setFilters({ processingStatus })}
+          onChange={(processingStatus) => applyFilters({ processingStatus })}
         />
         <FilterSelect
           label="Verification"
           value={filters.verificationStatus}
           options={VERIFICATION_STATUSES}
-          onChange={(verificationStatus) => setFilters({ verificationStatus })}
+          onChange={(verificationStatus) => applyFilters({ verificationStatus })}
         />
       </div>
       <PagedResults

@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { summaryQuery } from '../api/queries.ts';
+import { sourcesQuery, summaryQuery } from '../api/queries.ts';
 import {
   ARTICLE_STATUSES,
   PUBLICATION_STATUSES,
   VERIFICATION_STATUSES,
   type DashboardSummary,
+  type NewsSource,
   type ProcessingStatus,
 } from '../api/types.ts';
 import { DataTable } from '../components/DataTable.tsx';
@@ -15,11 +16,10 @@ import { QueryView } from '../components/QueryView.tsx';
 import { Status, StatusTag } from '../components/StatusTag.tsx';
 import { Time } from '../components/Time.tsx';
 import { enumLabel, formatNumber, plural } from '../lib/format.ts';
+import { isCheckedSource, isLate } from '../lib/sourceHealth.ts';
 import { useNow } from '../lib/useNow.ts';
 import { jobColumns } from './jobColumns.tsx';
 
-// The worker checks sources every 30 minutes, so this is three missed runs.
-const LATE_CHECK_MS = 90 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
 const STAGES: ProcessingStatus[] = [
@@ -38,13 +38,34 @@ const OFF_LINE: ProcessingStatus[] = ['Failed', 'Ignored'];
 const failureColumns = jobColumns.filter((column) => column.header !== 'Status');
 
 interface Problem {
+  key?: string;
   text: string;
   to: string;
 }
 
-function findProblems(summary: DashboardSummary, now: number): Problem[] {
+function findSourceProblems(sources: NewsSource[], now: number): Problem[] {
+  const checked = sources.filter(isCheckedSource);
+  if (checked.length === 0) return [{ text: 'No active RSS sources', to: '/sources' }];
+  const late = checked.filter((source) => isLate(source, now));
+  const problems: Problem[] = late.map((source) => ({
+    key: source.id,
+    text: source.lastCheckedAt ? `${source.name}: check is late` : `${source.name}: never checked`,
+    to: '/sources',
+  }));
+  if (late.length === checked.length) {
+    problems.unshift({ text: 'All source checks are late. Is the worker running?', to: '/sources' });
+  }
+  return problems;
+}
+
+function findProblems(
+  summary: DashboardSummary,
+  sources: UseQueryResult<NewsSource[]>,
+  now: number,
+): Problem[] {
   const problems: Problem[] = [];
   const failedNews = summary.newsByProcessingStatus.Failed;
+  const failedArticles = summary.articlesByStatus.Failed ?? 0;
   const failedPublications = summary.publicationsByStatus.Failed;
 
   if (summary.activeWatchlistEntries === 0) {
@@ -52,13 +73,19 @@ function findProblems(summary: DashboardSummary, now: number): Problem[] {
   }
   if (summary.activeSources === 0) {
     problems.push({ text: 'No active sources', to: '/sources' });
-  } else if (summary.lastSourceCheckAt === null) {
-    problems.push({ text: 'Sources have never been checked', to: '/sources' });
-  } else if (now - Date.parse(summary.lastSourceCheckAt) > LATE_CHECK_MS) {
-    problems.push({ text: 'Source checks are late. Is the worker running?', to: '/sources' });
+  } else if (sources.isError) {
+    problems.push({ text: 'Could not load source checks', to: '/sources' });
+  } else if (sources.data) {
+    problems.push(...findSourceProblems(sources.data, now));
   }
   if (failedNews > 0) {
     problems.push({ text: `${plural(failedNews, 'news item')} failed`, to: '/news?processingStatus=Failed' });
+  }
+  if (failedArticles > 0) {
+    problems.push({
+      text: `${plural(failedArticles, 'article')} failed. Check Substack before retrying`,
+      to: '/articles?status=Failed',
+    });
   }
   if (failedPublications > 0) {
     problems.push({
@@ -75,21 +102,24 @@ function findProblems(summary: DashboardSummary, now: number): Problem[] {
 }
 
 function WatchReport({ summary }: { summary: DashboardSummary }) {
-  const problems = findProblems(summary, useNow());
+  const sources = useQuery(sourcesQuery());
+  const problems = findProblems(summary, sources, useNow());
   return (
     <section className="report" aria-labelledby="report-title">
       <div>
         <h2 id="report-title">
-          {problems.length === 0 ? (
-            <StatusTag tone="ok">All clear</StatusTag>
-          ) : (
+          {problems.length > 0 ? (
             <StatusTag tone="bad">Needs attention</StatusTag>
+          ) : sources.isPending ? (
+            <StatusTag tone="wait">Checking sources…</StatusTag>
+          ) : (
+            <StatusTag tone="ok">All clear</StatusTag>
           )}
         </h2>
         {problems.length > 0 && (
           <ul>
-            {problems.map(({ text, to }) => (
-              <li key={text}>
+            {problems.map(({ key, text, to }) => (
+              <li key={key ?? text}>
                 <Link to={to}>{text}</Link>
               </li>
             ))}
@@ -161,11 +191,15 @@ function Ledger({ title, rows }: { title: string; rows: LedgerRow[] }) {
   );
 }
 
-function statusRows<S extends string>(statuses: readonly S[], counts: Record<S, number>, path: string): LedgerRow[] {
+function statusRows<S extends string>(
+  statuses: readonly S[],
+  counts: Partial<Record<S, number>>,
+  path: string,
+): LedgerRow[] {
   return statuses.map((status) => ({
     key: status,
     label: <Status value={status} />,
-    count: counts[status],
+    count: counts[status] ?? 0,
     to: path + status,
   }));
 }

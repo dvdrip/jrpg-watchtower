@@ -6,12 +6,24 @@ import { DataTable, type Column } from './DataTable.tsx';
 import { EmptyState } from './Page.tsx';
 import { QueryView } from './QueryView.tsx';
 
+function focusResults() {
+  document.getElementById('results')?.focus();
+}
+
+function countText({ items, page, pageSize, totalCount }: Paged<unknown>, noun: string): string {
+  if (totalCount === 0) return `0 ${noun}`;
+  const total = `${formatNumber(totalCount)} ${noun}`;
+  if (items.length === 0) return `0 of ${total}`;
+  const first = (page - 1) * pageSize + 1;
+  return `${formatNumber(first)}–${formatNumber(first + items.length - 1)} of ${total}`;
+}
+
 function PageLink({ page, label }: { page: number; label: string }) {
   const params = new URLSearchParams(useLocation().search);
   if (page > 1) params.set('page', String(page));
   else params.delete('page');
   return (
-    <Link to={{ search: params.toString() }} onClick={() => document.getElementById('results')?.focus()}>
+    <Link to={{ search: params.toString() }} onClick={focusResults}>
       {label}
     </Link>
   );
@@ -29,13 +41,18 @@ interface PagedResultsProps<T> {
 export function PagedResults<T>({ noun, query, columns, rowKey, filtered, emptyText }: PagedResultsProps<T>) {
   return (
     <section id="results" tabIndex={-1} aria-label={`List of ${noun}`} className="results">
+      <p className="muted" role="status">
+        {query.data && countText(query.data, noun)}
+      </p>
       <QueryView query={query}>
         {({ items, page, pageSize, totalCount }) => {
           if (totalCount === 0) {
             return filtered ? (
               <EmptyState title={`No matching ${noun}`}>
                 <p>
-                  <Link to={{ search: '' }}>Clear filters</Link>
+                  <Link to={{ search: '' }} onClick={focusResults}>
+                    Clear filters
+                  </Link>
                 </p>
               </EmptyState>
             ) : (
@@ -54,13 +71,8 @@ export function PagedResults<T>({ noun, query, columns, rowKey, filtered, emptyT
               </EmptyState>
             );
           }
-          const first = (page - 1) * pageSize + 1;
           return (
             <>
-              <p className="muted" role="status">
-                {formatNumber(first)}–{formatNumber(first + items.length - 1)} of {formatNumber(totalCount)}{' '}
-                {noun}
-              </p>
               <DataTable caption={`List of ${noun}`} columns={columns} rows={items} rowKey={rowKey} />
               {lastPage > 1 && (
                 <nav className="pager" aria-label="Pages">

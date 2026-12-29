@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import * as data from '../test/data.ts';
 import { renderApp } from '../test/render.tsx';
 import { server } from '../test/server.ts';
 
 const get = (path: string, body: unknown) => server.use(http.get(`/api${path}`, () => HttpResponse.json(body as object)));
+
+beforeEach(() => get('/sources', [data.source]));
 
 const emptySummary = { ...data.summary, activeSources: 0, activeWatchlistEntries: 0 };
 
@@ -62,16 +64,97 @@ describe('Overview data', () => {
   it('lists what needs attention', async () => {
     get('/dashboard/summary', {
       ...data.summary,
-      lastSourceCheckAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
       publicationsByStatus: { ...data.summary.publicationsByStatus, Failed: 1 },
       recentFailures: [data.job],
     });
     renderApp('/');
     const report = await screen.findByRole('region', { name: 'Needs attention' });
-    expect(within(report).getByText(/Source checks are late/)).toBeInTheDocument();
     expect(within(report).getByText('1 publication failed')).toBeInTheDocument();
     expect(within(report).getByText('Jobs failed in the last 24 hours')).toBeInTheDocument();
     expect(screen.getByText('Model timed out')).toBeInTheDocument();
+  });
+});
+
+describe('Source checks on Overview', () => {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const stale = { ...data.source, id: 'stale', name: 'Dead feed', lastCheckedAt: ago(100) };
+
+  beforeEach(() => get('/dashboard/summary', data.summary));
+
+  it('names late feeds even when another source was just checked', async () => {
+    get('/sources', [
+      data.source,
+      stale,
+      { ...stale, id: 'never', name: 'Old feed', lastCheckedAt: null, createdAt: ago(100) },
+      { ...stale, id: 'new', name: 'New feed', lastCheckedAt: null, createdAt: ago(80) },
+      { ...stale, id: 'off', name: 'Inactive feed', isActive: false },
+      { ...stale, id: 'site', name: 'Plain site', sourceType: 'Website' },
+    ]);
+    renderApp('/');
+    const report = await screen.findByRole('region', { name: 'Needs attention' });
+    const links = within(report).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Dead feed: check is late',
+      'Old feed: never checked',
+    ]);
+  });
+
+  it('suspects the worker when every feed is late', async () => {
+    get('/sources', [stale]);
+    renderApp('/');
+    expect(await screen.findByText(/Is the worker running/)).toBeInTheDocument();
+  });
+
+  it('does not claim all clear without the sources', async () => {
+    server.use(
+      http.get('/api/sources', async () => {
+        await delay(50);
+        return HttpResponse.error();
+      }),
+    );
+    renderApp('/');
+    expect(await screen.findByText('Checking sources…')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load source checks')).toBeInTheDocument();
+    expect(screen.queryByText('All clear')).not.toBeInTheDocument();
+  });
+
+  it('marks only late feeds on the Sources page', async () => {
+    get('/sources', [data.source, stale]);
+    renderApp('/sources');
+    const row = await screen.findByRole('row', { name: /Dead feed/ });
+    expect(within(row).getByText('Late')).toBeInTheDocument();
+    expect(screen.getAllByText('Late')).toHaveLength(1);
+  });
+});
+
+describe('Failed articles', () => {
+  it('need attention and link to the filtered list', async () => {
+    get('/dashboard/summary', {
+      ...data.summary,
+      articlesByStatus: { ...data.summary.articlesByStatus, Failed: 1 },
+    });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: /1 article failed/ })).toHaveAttribute(
+      'href',
+      '/articles?status=Failed',
+    );
+  });
+
+  it('count as 0 when the API leaves them out', async () => {
+    get('/dashboard/summary', data.summary);
+    renderApp('/');
+    const row = (await screen.findAllByRole('link', { name: 'Failed' })).find(
+      (link) => link.getAttribute('href') === '/articles?status=Failed',
+    );
+    expect(row?.closest('div')).toHaveTextContent(/^Failed0$/);
+    expect(await screen.findByText('All clear')).toBeInTheDocument();
+  });
+
+  it('can be filtered', async () => {
+    get('/articles', data.paged([{ ...data.article, status: 'Failed', latestPublication: null }]));
+    renderApp('/articles?status=Failed');
+    expect(await screen.findByRole('cell', { name: 'Failed' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('Failed');
   });
 });
 
@@ -105,12 +188,37 @@ describe('News', () => {
     expect(url()).toBe('/news?search=trails');
   });
 
+  it('applies typed search text along with a filter', async () => {
+    get('/news', data.paged([data.newsItem]));
+    const { user, url } = renderApp('/news');
+    const box = screen.getByLabelText('Search titles');
+    await user.type(box, ' ys ');
+    await user.selectOptions(screen.getByLabelText('Stage'), 'Published');
+    expect(url()).toBe('/news?search=ys&processingStatus=Published');
+    expect(box).toHaveValue('ys');
+  });
+
+  it('announces empty results in the same status region', async () => {
+    server.use(
+      http.get('/api/news', ({ request }) =>
+        HttpResponse.json(data.paged(new URL(request.url).searchParams.has('search') ? [] : [data.newsItem])),
+      ),
+    );
+    const { user } = renderApp('/news');
+    const status = await screen.findByText('1–1 of 1 news items');
+    expect(status).toHaveRole('status');
+    await user.type(screen.getByLabelText('Search titles'), 'zzz{Enter}');
+    await waitFor(() => expect(status).toHaveTextContent('0 news items'));
+    expect(status).toBeInTheDocument();
+  });
+
   it('offers to clear filters when nothing matches', async () => {
     get('/news', data.paged([]));
     const { user, url } = renderApp('/news?search=zzz');
     await user.click(await screen.findByRole('link', { name: 'Clear filters' }));
     expect(url()).toBe('/news');
     expect(screen.getByLabelText('Search titles')).toHaveValue('');
+    expect(screen.getByRole('region', { name: 'List of news items' })).toHaveFocus();
   });
 
   it('handles a page past the end', async () => {
