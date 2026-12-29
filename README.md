@@ -1,6 +1,8 @@
-# JRPG Watchtower
+# Tavern Board
 
-JRPG Watchtower is a self-hosted .NET application that discovers, verifies, writes, and publishes JRPG news.
+Tavern Board is a self-hosted .NET application that discovers, verifies, writes, and publishes RPG news: JRPGs, CRPGs, indie RPGs and whatever else is on your watchlist.
+
+It used to be called JRPG Watchtower, and the code, database and settings still use that name.
 
 ## Status
 
@@ -9,13 +11,12 @@ RSS discovery, AI verification and writing, Substack publishing and the dashboar
 ### Not tested yet
 
 - Real OpenAI requests
-- Real news feeds
 - Publishing to a live Substack account
 - The release workflow on GitHub
 
 **Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready. Articles already waiting are published too, so check them before you set it.
 
-Report security problems through [GitHub's private form](https://github.com/dvdrip/jrpg-watchtower/security/advisories/new), not in a public issue.
+Report security problems through [GitHub's private form](https://github.com/dvdrip/tavern-board/security/advisories/new), not in a public issue.
 
 ## Solution layout
 

@@ -32,7 +32,7 @@ public sealed class OpenAiStoryClassificationService(OpenAiResponsesClient clien
         CancellationToken cancellationToken = default)
     {
         var response = await client.GenerateStructuredAsync<StoryClassificationResponse>(
-            "Classify the news item against only the supplied JRPG watchlist. Respect excluded topics. Never invent a watchlist ID. Set worthResearch false when no candidate clearly matches. Return the best-fitting news category and a concise explanation.",
+            "Classify the news item against only the supplied watchlist of games. Respect excluded topics. Never invent a watchlist ID. Set worthResearch false when no candidate clearly matches. Return the best-fitting news category and a concise explanation.",
             JsonSerializer.Serialize(request),
             "story_classification",
             Schema,
@@ -134,7 +134,7 @@ public sealed class OpenAiEditorialEvaluationService(OpenAiResponsesClient clien
         CancellationToken cancellationToken = default)
     {
         var response = await client.GenerateStructuredAsync<EditorialEvaluationResponse>(
-            "Assess importance to JRPG fans, relevance, whether the story is already covered, and whether it merits a standalone news article. Score newsworthiness from 0 to 100. Do not recommend trivial updates or stories already covered.",
+            "Assess importance to fans of RPGs and related games, from JRPGs and CRPGs to indie RPGs and roguelike deckbuilders, relevance, whether the story is already covered, and whether it merits a standalone news article. Score newsworthiness from 0 to 100. Do not recommend trivial updates or stories already covered.",
             JsonSerializer.Serialize(request),
             "editorial_evaluation",
             Schema,
@@ -169,7 +169,7 @@ public sealed class OpenAiArticleWritingService(OpenAiResponsesClient client) : 
         CancellationToken cancellationToken = default)
     {
         var output = await client.GenerateStructuredAsync<ArticleTextOutput>(
-            "Write original JRPG news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Write links only as Markdown links to the URLs in Sources. Outside those link targets, never write a web address, email address or domain name: write Famitsu, not Famitsu.com. Do not use HTML or put links in the title or subtitle. If PreviousRejection is set, it says why an earlier draft was refused; avoid that problem. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
+            "Write original RPG and related game news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Write links only as Markdown links to the URLs in Sources. Outside those link targets, never write a web address, email address or domain name: write Famitsu, not Famitsu.com. Do not use HTML or put links in the title or subtitle. If PreviousRejection is set, it says why an earlier draft was refused; avoid that problem. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
             JsonSerializer.Serialize(request.Content),
             "article_draft",
             Schema,
