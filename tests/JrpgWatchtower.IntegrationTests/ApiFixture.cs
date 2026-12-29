@@ -1,3 +1,4 @@
+using JrpgWatchtower.Api.Controllers;
 using JrpgWatchtower.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,7 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JrpgWatchtower.IntegrationTests;
 
-public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
+// The worker has a Program class too, so an API controller stands in for it.
+public sealed class ApiFixture : WebApplicationFactory<NewsController>, IAsyncLifetime
 {
     private const string DefaultConnection =
         @"Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True";

@@ -26,16 +26,25 @@ The foundation is implemented:
 - `tests/` - unit and integration tests
 - `docs/` - architecture and roadmap
 
-## Run the API
+## Set up
+
+You need the .NET 10 SDK, SQL Server or LocalDB, and Node 22.22.2 or later for the dashboard.
+
+Set `ConnectionStrings:JrpgWatchtower` if you don't use the default LocalDB. Then create the database before the first run, and again after pulling new migrations:
 
 ```powershell
-dotnet run --project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
+dotnet tool restore
+dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
 ```
 
-Configure `ConnectionStrings:JrpgWatchtower` with SQL Server or LocalDB before applying migrations:
+## Run the API and worker
 
 ```powershell
-dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
+dotnet run --project src/JrpgWatchtower.Api
+```
+
+```powershell
+dotnet run --project src/JrpgWatchtower.Worker
 ```
 
 ## Run the dashboard
@@ -51,6 +60,12 @@ npm run dev
 Open http://localhost:5173. The dashboard is optional: the worker runs without it.
 
 Release builds include the dashboard in the API's `wwwroot` folder, so the API serves both. The API has no sign-in and only answers on localhost. Don't expose it to a network.
+
+## Run a release
+
+Each release has three zips: `api`, `worker` and `database`. The API and worker need the ASP.NET Core 10 runtime. The worker zip is for 64-bit Windows.
+
+If you don't use the default LocalDB, set `ConnectionStrings:JrpgWatchtower` in the `appsettings.json` of all three. Run `migrate.exe` in the database folder before the first start and after each update.
 
 ## Test
 
