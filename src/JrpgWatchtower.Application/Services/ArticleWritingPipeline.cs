@@ -26,10 +26,10 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
         var confirmedClaims = research.Claims.Where(claim => claim.IsConfirmed).ToArray();
         var citedUrls = confirmedClaims
             .SelectMany(claim => claim.SupportingSourceUrls)
-            .Select(VerificationPolicy.NormalizeSourceUrl)
+            .Select(SourceUrl.Normalize)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var verifiedSources = research.Sources
-            .Where(source => citedUrls.Contains(VerificationPolicy.NormalizeSourceUrl(source.Url)))
+            .Where(source => citedUrls.Contains(SourceUrl.Normalize(source.Url)))
             .ToArray();
 
         var response = await writer.WriteAsync(
