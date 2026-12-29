@@ -1,0 +1,143 @@
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
+import { request } from './client.ts';
+import type {
+  ArticleDetail,
+  ArticleListItem,
+  ArticleStatus,
+  DashboardSummary,
+  Job,
+  JobStatus,
+  JobType,
+  NewsDetail,
+  NewsListItem,
+  NewsSource,
+  Paged,
+  ProcessingStatus,
+  Publication,
+  PublicationStatus,
+  SourceCreate,
+  SourceUpdate,
+  VerificationStatus,
+  WatchlistCreate,
+  WatchlistEntry,
+  WatchlistUpdate,
+} from './types.ts';
+
+const SUMMARY_KEY: QueryKey = ['summary'];
+const WATCHLIST_KEY: QueryKey = ['watchlist'];
+const SOURCES_KEY: QueryKey = ['sources'];
+
+const idPath = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
+
+export const summaryQuery = () =>
+  queryOptions({
+    queryKey: SUMMARY_KEY,
+    queryFn: ({ signal }) => request<DashboardSummary>('/dashboard/summary', { signal }),
+    refetchInterval: 60_000,
+  });
+
+export const watchlistQuery = () =>
+  queryOptions({
+    queryKey: WATCHLIST_KEY,
+    queryFn: ({ signal }) => request<WatchlistEntry[]>('/watchlist', { signal }),
+  });
+
+export const sourcesQuery = () =>
+  queryOptions({
+    queryKey: SOURCES_KEY,
+    queryFn: ({ signal }) => request<NewsSource[]>('/sources', { signal }),
+  });
+
+export interface NewsFilters {
+  processingStatus?: ProcessingStatus;
+  verificationStatus?: VerificationStatus;
+  search?: string;
+  page: number;
+}
+
+export const newsQuery = (filters: NewsFilters) =>
+  queryOptions({
+    queryKey: ['news', 'list', filters],
+    queryFn: ({ signal }) => request<Paged<NewsListItem>>('/news', { query: { ...filters }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+export const newsDetailQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['news', 'detail', id],
+    queryFn: ({ signal }) => request<NewsDetail>(idPath('/news', id), { signal }),
+  });
+
+export const articlesQuery = (filters: { status?: ArticleStatus; page: number }) =>
+  queryOptions({
+    queryKey: ['articles', 'list', filters],
+    queryFn: ({ signal }) =>
+      request<Paged<ArticleListItem>>('/articles', { query: { ...filters }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+export const articleDetailQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['articles', 'detail', id],
+    queryFn: ({ signal }) => request<ArticleDetail>(idPath('/articles', id), { signal }),
+  });
+
+export const publicationsQuery = (filters: { status?: PublicationStatus; page: number }) =>
+  queryOptions({
+    queryKey: ['publications', filters],
+    queryFn: ({ signal }) =>
+      request<Paged<Publication>>('/publications', { query: { ...filters }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+export const jobsQuery = (filters: { jobType?: JobType; status?: JobStatus; page: number }) =>
+  queryOptions({
+    queryKey: ['jobs', filters],
+    queryFn: ({ signal }) => request<Paged<Job>>('/jobs', { query: { ...filters }, signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+
+function useRefresh(key: QueryKey) {
+  const client = useQueryClient();
+  return async () => {
+    void client.invalidateQueries({ queryKey: SUMMARY_KEY });
+    await client.invalidateQueries({ queryKey: key });
+  };
+}
+
+export function useSaveWatchlistEntry() {
+  const refresh = useRefresh(WATCHLIST_KEY);
+  return useMutation({
+    mutationFn: (input: { id: string; body: WatchlistUpdate } | { id?: undefined; body: WatchlistCreate }) =>
+      input.id === undefined
+        ? request<WatchlistEntry>('/watchlist', { method: 'POST', body: input.body })
+        : request<WatchlistEntry>(idPath('/watchlist', input.id), { method: 'PUT', body: input.body }),
+    onSuccess: refresh,
+  });
+}
+
+export function useRemoveWatchlistEntry() {
+  const refresh = useRefresh(WATCHLIST_KEY);
+  return useMutation({
+    mutationFn: (id: string) => request<undefined>(idPath('/watchlist', id), { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSaveSource() {
+  const refresh = useRefresh(SOURCES_KEY);
+  return useMutation({
+    mutationFn: (input: { id: string; body: SourceUpdate } | { id?: undefined; body: SourceCreate }) =>
+      input.id === undefined
+        ? request<NewsSource>('/sources', { method: 'POST', body: input.body })
+        : request<NewsSource>(idPath('/sources', input.id), { method: 'PUT', body: input.body }),
+    onSuccess: refresh,
+  });
+}
