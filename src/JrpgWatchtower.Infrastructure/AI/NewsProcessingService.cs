@@ -460,8 +460,20 @@ public sealed class NewsProcessingService(
             var matchingItemSources = item.Sources
                 .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl) == normalizedUrl)
                 .ToArray();
-            var isPrimaryFeedLink = matchingItemSources.Any(source => source.IsPrimarySource);
-            if (!researchSource.FoundBySearch && !isPrimaryFeedLink)
+            var isIndependentConfirmation = matchingItemSources.Any(source => source.IsIndependentConfirmation);
+
+            // An official feed vouches for the exact link it supplied, even outside its WebsiteUrl.
+            if (matchingItemSources.Any(itemSource =>
+                    itemSource.IsPrimarySource &&
+                    newsSources.Any(source =>
+                        source.Id == itemSource.NewsSourceId &&
+                        source.ReliabilityLevel == ReliabilityLevel.Official)))
+            {
+                return new TrustedSourceDto(
+                    researchSource.Url, ReliabilityLevel.Official, true, isIndependentConfirmation);
+            }
+
+            if (!researchSource.FoundBySearch)
             {
                 return new TrustedSourceDto(researchSource.Url, ReliabilityLevel.Low, false, false);
             }
@@ -475,9 +487,8 @@ public sealed class NewsProcessingService(
             return new TrustedSourceDto(
                 researchSource.Url,
                 configuredSource?.ReliabilityLevel ?? ReliabilityLevel.Low,
-                isPrimaryFeedLink ||
-                    configuredSource?.ReliabilityLevel == ReliabilityLevel.Official,
-                matchingItemSources.Any(source => source.IsIndependentConfirmation));
+                configuredSource?.ReliabilityLevel == ReliabilityLevel.Official,
+                isIndependentConfirmation);
         }).ToArray();
     }
 }
