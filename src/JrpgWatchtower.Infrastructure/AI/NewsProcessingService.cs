@@ -366,8 +366,11 @@ public sealed class NewsProcessingService(
         return research.Sources.Select(researchSource =>
         {
             var normalizedUrl = NewsMetadataNormalizer.NormalizeUrl(researchSource.Url);
-            if (!researchSource.FoundBySearch &&
-                normalizedUrl != NewsMetadataNormalizer.NormalizeUrl(item.OriginalUrl))
+            var matchingItemSources = item.Sources
+                .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl) == normalizedUrl)
+                .ToArray();
+            var isPrimaryFeedLink = matchingItemSources.Any(source => source.IsPrimarySource);
+            if (!researchSource.FoundBySearch && !isPrimaryFeedLink)
             {
                 return new TrustedSourceDto(researchSource.Url, ReliabilityLevel.Low, false, false);
             }
@@ -378,14 +381,11 @@ public sealed class NewsProcessingService(
                                  website.IdnHost.Equals(host, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(source => source.ReliabilityLevel)
                 .FirstOrDefault();
-            var matchingItemSources = item.Sources
-                .Where(source => NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl) == normalizedUrl)
-                .ToArray();
 
             return new TrustedSourceDto(
                 researchSource.Url,
                 configuredSource?.ReliabilityLevel ?? ReliabilityLevel.Low,
-                matchingItemSources.Any(source => source.IsPrimarySource) ||
+                isPrimaryFeedLink ||
                     configuredSource?.ReliabilityLevel == ReliabilityLevel.Official,
                 matchingItemSources.Any(source => source.IsIndependentConfirmation));
         }).ToArray();

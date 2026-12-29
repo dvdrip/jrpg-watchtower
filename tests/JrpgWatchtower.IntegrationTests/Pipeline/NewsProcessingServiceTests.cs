@@ -193,6 +193,26 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal([official, item.OriginalUrl], ai.WriterSources);
     }
 
+    [SqlTheory]
+    [InlineData(false, ProcessingStatus.Ignored)]
+    [InlineData(true, ProcessingStatus.ArticleGenerated)]
+    public async Task FeedLinkMissingFromTheSearchNeedsAPrimaryFeed(bool isPrimary, ProcessingStatus expected)
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(new NewsItemSource
+        {
+            NewsItemId = item.Id,
+            NewsSource = new NewsSource { Name = "Feed", WebsiteUrl = "https://feed.test" },
+            SourceUrl = item.NormalizedUrl,
+            IsPrimarySource = isPrimary
+        });
+        ai.Source = new ResearchSourceDto(item.OriginalUrl, "Source", null);
+
+        await RunAsync();
+
+        Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
     [SqlFact]
     public async Task SearchEvidenceSurvivesAnInterruption()
     {
@@ -364,7 +384,7 @@ public class NewsProcessingServiceTests : PipelineTest
         public static StoryResearchResponse Research(string url) => new(
             "Summary",
             [new ResearchClaimDto("Claim", true, [url])],
-            [new ResearchSourceDto(url, "Source", null)],
+            [new ResearchSourceDto(url, "Source", null) { FoundBySearch = true }],
             90,
             false,
             false);
