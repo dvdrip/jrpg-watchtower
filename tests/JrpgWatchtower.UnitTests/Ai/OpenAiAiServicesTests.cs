@@ -41,6 +41,27 @@ public class OpenAiAiServicesTests
         await Assert.ThrowsAsync<JsonException>(() => Classify(api));
     }
 
+    [Fact]
+    public async Task Research_MarksOnlySourcesTheSearchReturned()
+    {
+        var api = new StubApi(
+            Research(Url, "https://publisher.example/news?id=2", "https://publisher.example/invented"),
+            $"{Url}&utm_source=openai");
+
+        var response = await ResearchAsync(api);
+
+        Assert.Equal([true, false, false], response.Sources.Select(source => source.FoundBySearch));
+        Assert.Equal("web_search_call.action.sources", (string?)api.Request!["include"]![0]);
+    }
+
+    [Fact]
+    public async Task Research_WithoutSearchSourcesMarksNothing()
+    {
+        var response = await ResearchAsync(new StubApi(Research(Url)));
+
+        Assert.False(Assert.Single(response.Sources).FoundBySearch);
+    }
+
     [Theory]
     [InlineData("classification")]
     [InlineData("research")]

@@ -1,0 +1,61 @@
+using System.Globalization;
+
+namespace JrpgWatchtower.Application.Services;
+
+public static class SourceUrl
+{
+    private static readonly HashSet<string> TrackingParameters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "fbclid",
+        "gclid",
+        "mc_cid",
+        "mc_eid"
+    };
+
+    public static string Normalize(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            throw new ArgumentException("The source URL must be an absolute HTTP(S) URL.", nameof(url));
+        }
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        if (string.IsNullOrEmpty(path))
+        {
+            path = "/";
+        }
+
+        var queryPairs = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2))
+            .Where(pair => !TrackingParameters.Contains(pair[0]))
+            .OrderBy(pair => pair[0], StringComparer.OrdinalIgnoreCase)
+            .Select(pair => pair.Length == 2
+                ? $"{pair[0]}={Uri.EscapeDataString(Uri.UnescapeDataString(pair[1]))}"
+                : pair[0]);
+
+        var query = string.Join("&", queryPairs);
+        var host = uri.IdnHost.ToLowerInvariant();
+        var port = uri.IsDefaultPort ? string.Empty : $":{uri.Port.ToString(CultureInfo.InvariantCulture)}";
+        return $"{uri.Scheme}://{host}{port}{path}{(query.Length > 0 ? $"?{query}" : "")}";
+    }
+
+    public static bool TryNormalize(string? url, out string normalizedUrl)
+    {
+        try
+        {
+            normalizedUrl = Normalize(url ?? string.Empty);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            normalizedUrl = string.Empty;
+            return false;
+        }
+    }
+}

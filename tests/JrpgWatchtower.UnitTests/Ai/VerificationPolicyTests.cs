@@ -97,6 +97,23 @@ public class VerificationPolicyTests
     }
 
     [Fact]
+    public void Evaluate_DoesNotMixUpUrlsThatDifferInTheirQuery()
+    {
+        const string real = "https://publisher.example/news?id=1";
+        const string invented = "https://publisher.example/news?id=2";
+        var research = Research([invented], [new(real, "Real", null), new(invented, "Invented", null)]);
+
+        var decision = VerificationPolicy.Evaluate(
+            research,
+            [
+                new TrustedSourceDto(real, ReliabilityLevel.Official, true, false),
+                new TrustedSourceDto(invented, ReliabilityLevel.Low, false, false)
+            ]);
+
+        Assert.Equal(VerificationStatus.Rejected, decision.Status);
+    }
+
+    [Fact]
     public void ValidateClassification_RejectsUnknownWatchlistMatch()
     {
         var request = new StoryClassificationRequest("News", null, []);

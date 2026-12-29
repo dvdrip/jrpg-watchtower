@@ -322,6 +322,13 @@ public sealed class NewsProcessingService(
     {
         return research.Sources.Select(researchSource =>
         {
+            var normalizedUrl = NewsMetadataNormalizer.NormalizeUrl(researchSource.Url);
+            if (!researchSource.FoundBySearch &&
+                normalizedUrl != NewsMetadataNormalizer.NormalizeUrl(item.OriginalUrl))
+            {
+                return new TrustedSourceDto(researchSource.Url, ReliabilityLevel.Low, false, false);
+            }
+
             var host = new Uri(researchSource.Url).IdnHost;
             var configuredSource = newsSources
                 .Where(source => Uri.TryCreate(source.WebsiteUrl, UriKind.Absolute, out var website) &&
@@ -330,7 +337,7 @@ public sealed class NewsProcessingService(
                 .FirstOrDefault();
             var matchingItemSource = item.Sources.FirstOrDefault(source =>
                 NewsMetadataNormalizer.NormalizeUrl(source.SourceUrl)
-                    .Equals(NewsMetadataNormalizer.NormalizeUrl(researchSource.Url), StringComparison.OrdinalIgnoreCase));
+                    .Equals(normalizedUrl, StringComparison.OrdinalIgnoreCase));
 
             return new TrustedSourceDto(
                 researchSource.Url,

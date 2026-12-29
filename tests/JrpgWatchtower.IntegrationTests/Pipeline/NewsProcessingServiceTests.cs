@@ -135,6 +135,40 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.Equal(8000, await QueryAsync(context => context.ResearchReports.Select(x => x.Summary.Length).SingleAsync()));
     }
 
+    [SqlTheory]
+    [InlineData(false, ProcessingStatus.Ignored)]
+    [InlineData(true, ProcessingStatus.ArticleGenerated)]
+    public async Task OfficialHostOnlyCountsForUrlsTheSearchReturned(bool foundBySearch, ProcessingStatus expected)
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        const string url = "https://publisher.test/somewhere-else";
+        ai.Source = new ResearchSourceDto(url, "Source", null) { FoundBySearch = foundBySearch };
+
+        await RunAsync();
+
+        Assert.Equal(expected, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task SearchEvidenceSurvivesAnInterruption()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.Source = new ResearchSourceDto("https://publisher.test/other", "Source", null) { FoundBySearch = true };
+        using var cancellation = new CancellationTokenSource();
+        ai.OnEvaluate = () =>
+        {
+            cancellation.Cancel();
+            cancellation.Token.ThrowIfCancellationRequested();
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(cancellation.Token));
+
+        ai.OnEvaluate = null;
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(1, ai.Researched);
+    }
+
     [SqlFact]
     public async Task ShutdownCancelsTheJobAndTheNextRunFinishesTheItem()
     {
@@ -203,6 +237,8 @@ public class NewsProcessingServiceTests : PipelineTest
         IArticleWritingService
     {
         public Action? OnClassify { get; set; }
+        public Action? OnEvaluate { get; set; }
+        public ResearchSourceDto? Source { get; set; }
         public Func<string, string> WritingModel { get; set; } = _ => "stub";
         public string Summary { get; set; } = "Summary";
         public int Researched { get; private set; }
@@ -229,12 +265,16 @@ public class NewsProcessingServiceTests : PipelineTest
             StoryResearchRequest request, CancellationToken cancellationToken)
         {
             Researched++;
-            return Task.FromResult(Research(request.OriginalUrl) with { Summary = Summary });
+            var research = Research(Source?.Url ?? request.OriginalUrl) with { Summary = Summary };
+            return Task.FromResult(Source is null ? research : research with { Sources = [Source] });
         }
 
         public Task<EditorialEvaluationResponse> EvaluateAsync(
-            EditorialEvaluationRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(new EditorialEvaluationResponse(90, false, true, "Important"));
+            EditorialEvaluationRequest request, CancellationToken cancellationToken)
+        {
+            OnEvaluate?.Invoke();
+            return Task.FromResult(new EditorialEvaluationResponse(90, false, true, "Important"));
+        }
 
         public Task<ArticleWritingResponse> WriteAsync(
             VerifiedArticleWritingRequest request, CancellationToken cancellationToken)

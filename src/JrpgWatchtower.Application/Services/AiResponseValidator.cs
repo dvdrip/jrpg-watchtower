@@ -124,14 +124,6 @@ public static class AiResponseValidator
         }
     }
 
-    private static string NormalizeSourceUrl(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            return value;
-        }
-
-        var path = uri.AbsolutePath.TrimEnd('/');
-        return $"{uri.Scheme.ToLowerInvariant()}://{uri.IdnHost.ToLowerInvariant()}{(path.Length == 0 ? "/" : path)}";
-    }
+    private static string NormalizeSourceUrl(string value) =>
+        SourceUrl.TryNormalize(value, out var normalizedUrl) ? normalizedUrl : value;
 }
