@@ -1,0 +1,341 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { delay, http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+import * as data from '../test/data.ts';
+import { renderApp } from '../test/render.tsx';
+import { server } from '../test/server.ts';
+
+const get = (path: string, body: unknown) => server.use(http.get(`/api${path}`, () => HttpResponse.json(body as object)));
+
+beforeEach(() => get('/sources', [data.source]));
+
+const emptySummary = { ...data.summary, activeSources: 0, activeWatchlistEntries: 0 };
+
+describe.each([
+  { view: 'Overview', path: '/', api: '/dashboard/summary', empty: emptySummary, text: 'No failed jobs.' },
+  { view: 'Watchlist', path: '/watchlist', api: '/watchlist', empty: [], text: 'Nothing on watch' },
+  { view: 'Sources', path: '/sources', api: '/sources', empty: [], text: 'No sources yet' },
+  { view: 'News', path: '/news', api: '/news', empty: data.paged([]), text: 'No news items yet' },
+  { view: 'Articles', path: '/articles', api: '/articles', empty: data.paged([]), text: 'No articles yet' },
+  {
+    view: 'Publications',
+    path: '/publications',
+    api: '/publications',
+    empty: data.paged([]),
+    text: 'No publications yet',
+  },
+  { view: 'Jobs', path: '/jobs', api: '/jobs', empty: data.paged([]), text: 'No jobs yet' },
+])('$view', ({ view, path, api, empty, text }) => {
+  it('shows loading, then the empty state', async () => {
+    server.use(
+      http.get(`/api${api}`, async () => {
+        await delay(30);
+        return HttpResponse.json(empty);
+      }),
+    );
+    renderApp(path);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: view })).toBeInTheDocument();
+  });
+
+  it('says when the API is not reachable and retries', async () => {
+    server.use(http.get(`/api${api}`, () => HttpResponse.error()));
+    const { user } = renderApp(path);
+    expect(await screen.findByRole('alert')).toHaveTextContent('API not reachable');
+    get(api, empty);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Overview data', () => {
+  it('reports all clear and links each stage to its news', async () => {
+    get('/dashboard/summary', data.summary);
+    renderApp('/');
+    expect(await screen.findByText('All clear')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 Researching' })).toHaveAttribute(
+      'href',
+      '/news?processingStatus=Researching',
+    );
+  });
+
+  it('lists what needs attention', async () => {
+    get('/dashboard/summary', {
+      ...data.summary,
+      publicationsByStatus: { ...data.summary.publicationsByStatus, Failed: 1 },
+      recentFailures: [data.job],
+    });
+    renderApp('/');
+    const report = await screen.findByRole('region', { name: 'Needs attention' });
+    // The worker retries these itself until the article is marked Failed.
+    expect(within(report).queryByText(/publication/)).not.toBeInTheDocument();
+    expect(within(report).getByText('Jobs failed in the last 24 hours')).toBeInTheDocument();
+    expect(screen.getByText('Model timed out')).toBeInTheDocument();
+  });
+});
+
+describe('Source checks on Overview', () => {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const stale = { ...data.source, id: 'stale', name: 'Dead feed', lastCheckedAt: ago(100) };
+
+  beforeEach(() => get('/dashboard/summary', data.summary));
+
+  it('names late feeds even when another source was just checked', async () => {
+    get('/sources', [
+      data.source,
+      stale,
+      { ...stale, id: 'never', name: 'Old feed', lastCheckedAt: null, createdAt: ago(100) },
+      { ...stale, id: 'new', name: 'New feed', lastCheckedAt: null, createdAt: ago(80) },
+      { ...stale, id: 'off', name: 'Inactive feed', isActive: false },
+      { ...stale, id: 'site', name: 'Plain site', sourceType: 'Website' },
+    ]);
+    renderApp('/');
+    const report = await screen.findByRole('region', { name: 'Needs attention' });
+    const links = within(report).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Dead feed: check is late',
+      'Old feed: never checked',
+    ]);
+  });
+
+  it('suspects the worker when every feed is late', async () => {
+    get('/sources', [stale]);
+    renderApp('/');
+    expect(await screen.findByText(/Is the worker running/)).toBeInTheDocument();
+  });
+
+  it('does not claim all clear without the sources', async () => {
+    server.use(
+      http.get('/api/sources', async () => {
+        await delay(50);
+        return HttpResponse.error();
+      }),
+    );
+    renderApp('/');
+    expect(await screen.findByText('Checking sources…')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load source checks')).toBeInTheDocument();
+    expect(screen.queryByText('All clear')).not.toBeInTheDocument();
+  });
+
+  it('marks only late feeds on the Sources page', async () => {
+    get('/sources', [data.source, stale]);
+    renderApp('/sources');
+    const row = await screen.findByRole('row', { name: /Dead feed/ });
+    expect(within(row).getByText('Late')).toBeInTheDocument();
+    expect(screen.getAllByText('Late')).toHaveLength(1);
+  });
+});
+
+describe('Failed articles', () => {
+  it('need attention and link to the filtered list', async () => {
+    get('/dashboard/summary', {
+      ...data.summary,
+      articlesByStatus: { ...data.summary.articlesByStatus, Failed: 1 },
+    });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: /1 article failed/ })).toHaveAttribute(
+      'href',
+      '/articles?status=Failed',
+    );
+  });
+
+  it('count as 0 when the API leaves them out', async () => {
+    get('/dashboard/summary', data.summary);
+    renderApp('/');
+    const row = (await screen.findAllByRole('link', { name: 'Failed' })).find(
+      (link) => link.getAttribute('href') === '/articles?status=Failed',
+    );
+    expect(row?.closest('div')).toHaveTextContent(/^Failed0$/);
+    expect(await screen.findByText('All clear')).toBeInTheDocument();
+  });
+
+  it('explain how to recover and show the whole error', async () => {
+    const lastError = `${'x'.repeat(300)} end of error`;
+    get('/articles/article-1', {
+      ...data.articleDetail,
+      status: 'Failed',
+      publications: [{ ...data.publication, lastError }],
+    });
+    renderApp('/articles/article-1');
+    expect(await screen.findByText(/Check Substack first/)).toHaveTextContent('set Articles.Status to 1');
+    expect(screen.getByText(lastError)).toBeVisible();
+  });
+
+  it('can be filtered', async () => {
+    get('/articles', data.paged([{ ...data.article, status: 'Failed', latestPublication: null }]));
+    renderApp('/articles?status=Failed');
+    expect(await screen.findByRole('cell', { name: 'Failed' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('Failed');
+  });
+});
+
+describe('News', () => {
+  it('reads filters from the URL', async () => {
+    let query = '';
+    server.use(
+      http.get('/api/news', ({ request }) => {
+        query = new URL(request.url).search;
+        return HttpResponse.json(data.paged([data.newsItem], { page: 2, totalCount: 45 }));
+      }),
+    );
+    renderApp('/news?processingStatus=Failed&verificationStatus=Bogus&search=ys&page=2');
+    expect(await screen.findByText('21–21 of 45 news items')).toBeInTheDocument();
+    expect(query).toBe('?processingStatus=Failed&search=ys&page=2');
+    expect(screen.getByLabelText('Stage')).toHaveValue('Failed');
+    expect(screen.getByLabelText('Verification')).toHaveValue('');
+    expect(screen.getByLabelText('Search titles')).toHaveValue('ys');
+  });
+
+  it('writes filters, search and page to the URL', async () => {
+    get('/news', data.paged([data.newsItem], { totalCount: 45 }));
+    const { user, url } = renderApp('/news');
+    await user.click(await screen.findByRole('link', { name: 'Next' }));
+    expect(url()).toBe('/news?page=2');
+    await user.selectOptions(screen.getByLabelText('Stage'), 'Published');
+    expect(url()).toBe('/news?processingStatus=Published');
+    await user.type(screen.getByLabelText('Search titles'), ' trails {Enter}');
+    expect(url()).toBe('/news?processingStatus=Published&search=trails');
+    await user.selectOptions(screen.getByLabelText('Stage'), '');
+    expect(url()).toBe('/news?search=trails');
+  });
+
+  it('applies typed search text along with a filter', async () => {
+    get('/news', data.paged([data.newsItem]));
+    const { user, url } = renderApp('/news');
+    const box = screen.getByLabelText('Search titles');
+    await user.type(box, ' ys ');
+    await user.selectOptions(screen.getByLabelText('Stage'), 'Published');
+    expect(url()).toBe('/news?search=ys&processingStatus=Published');
+    expect(box).toHaveValue('ys');
+  });
+
+  it('announces empty results in the same status region', async () => {
+    server.use(
+      http.get('/api/news', ({ request }) =>
+        HttpResponse.json(data.paged(new URL(request.url).searchParams.has('search') ? [] : [data.newsItem])),
+      ),
+    );
+    const { user } = renderApp('/news');
+    const status = await screen.findByText('1–1 of 1 news items');
+    expect(status).toHaveRole('status');
+    await user.type(screen.getByLabelText('Search titles'), 'zzz{Enter}');
+    await waitFor(() => expect(status).toHaveTextContent('0 news items'));
+    expect(status).toBeInTheDocument();
+  });
+
+  it('offers to clear filters when nothing matches', async () => {
+    get('/news', data.paged([]));
+    const { user, url } = renderApp('/news?search=zzz');
+    await user.click(await screen.findByRole('link', { name: 'Clear filters' }));
+    expect(url()).toBe('/news');
+    expect(screen.getByLabelText('Search titles')).toHaveValue('');
+    expect(screen.getByRole('region', { name: 'List of news items' })).toHaveFocus();
+  });
+
+  it('handles a page past the end', async () => {
+    get('/news', data.paged([], { page: 9, totalCount: 45 }));
+    renderApp('/news?page=9');
+    expect(await screen.findByRole('link', { name: 'Go to the last page' })).toHaveAttribute('href', '/news?page=3');
+  });
+
+  it('shows research and returns to the filtered list', async () => {
+    get('/news', data.paged([data.newsItem]));
+    get('/news/news-1', data.newsDetail);
+    const { user, url } = renderApp('/news?search=sui');
+    await user.click(await screen.findByRole('link', { name: 'Suikoden returns' }));
+    expect(await screen.findByText('Konami confirmed the game.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Suikoden returns' })).toHaveFocus();
+    expect(screen.getByText('The game is in development.')).toBeInTheDocument();
+    expect(screen.getByText('Not confirmed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read article' })).toHaveAttribute('href', '/articles/article-1');
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: /News$/ }));
+    expect(url()).toBe('/news?search=sui');
+  });
+
+  it('only links http addresses', async () => {
+    get('/news/news-1', { ...data.newsDetail, originalUrl: 'data:text/html,x' });
+    renderApp('/news/news-1');
+    expect(await screen.findByText('javascript:alert(1) (unsupported address)')).toBeInTheDocument();
+    expect(screen.getByText('data:text/html,x (unsupported address)')).toBeInTheDocument();
+    const external = screen.getAllByRole('link').filter((link) => link.hasAttribute('target'));
+    expect(external).toHaveLength(3);
+    for (const link of external) {
+      expect(link.getAttribute('href')).toMatch(/^https:/);
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+  });
+
+  it('says when an item does not exist', async () => {
+    server.use(http.get('/api/news/nope', () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
+    renderApp('/news/nope');
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Articles', () => {
+  it('filters by status', async () => {
+    get('/articles', data.paged([data.article]));
+    const { user, url } = renderApp('/articles');
+    expect(await screen.findByText('Konami confirms a new entry')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Status'), 'Approved');
+    expect(url()).toBe('/articles?status=Approved');
+  });
+
+  it('shows the Markdown as text with the publication history', async () => {
+    get('/articles/article-1', data.articleDetail);
+    renderApp('/articles/article-1');
+    expect(await screen.findByText(/<img src=x onerror=/)).toBeInTheDocument();
+    expect(screen.queryByText(/Check Substack first/)).not.toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    expect(document.querySelector('a[href^="javascript"]')).toBeNull();
+    const history = screen.getByRole('table', { name: 'Publication history' });
+    expect(within(history).getByText('Login expired')).toBeInTheDocument();
+    expect(within(history).getByRole('link', { name: /Open post/ })).toHaveAttribute(
+      'href',
+      'https://example.substack.com/p/suikoden',
+    );
+  });
+});
+
+describe('Publications and jobs', () => {
+  it('lists publications with their error', async () => {
+    get('/publications', data.paged([data.publication]));
+    renderApp('/publications?status=Failed');
+    expect(await screen.findByText('Login expired')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Suikoden is back' })).toHaveAttribute('href', '/articles/article-1');
+  });
+
+  it('filters jobs and shows long errors in full', async () => {
+    let query = '';
+    const errorMessage = `${'x'.repeat(300)} end of error`;
+    server.use(
+      http.get('/api/jobs', ({ request }) => {
+        query = new URL(request.url).search;
+        return HttpResponse.json(data.paged([{ ...data.job, errorMessage }]));
+      }),
+    );
+    const { user } = renderApp('/jobs?jobType=Research');
+    expect(await screen.findByText(errorMessage)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Status'), 'Failed');
+    await waitFor(() => expect(query).toBe('?jobType=Research&status=Failed&page=1'));
+  });
+});
+
+it('shows a page for unknown addresses', () => {
+  renderApp('/nowhere');
+  expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+});
+
+it('opens and closes the menu', async () => {
+  get('/dashboard/summary', data.summary);
+  get('/jobs', data.paged([]));
+  const { user } = renderApp('/');
+  const menu = screen.getByRole('button', { name: 'Menu' });
+  await user.click(menu);
+  expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await user.click(screen.getByRole('link', { name: 'Jobs' }));
+  expect(menu).toHaveAttribute('aria-expanded', 'false');
+});

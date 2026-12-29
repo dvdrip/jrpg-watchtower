@@ -2,18 +2,20 @@
 
 JRPG Watchtower is a self-hosted .NET application that discovers, verifies, writes, and publishes JRPG news.
 
-## Phase 1 status
+## Status
 
-The foundation is implemented:
+RSS discovery, AI verification and writing, Substack publishing and the dashboard are built and covered by automated tests. There is no release yet.
 
-- .NET 10 modular monolith solution
-- Core game, franchise, watchlist, news, article, publication, and processing entities
-- Entity Framework Core SQL Server persistence
-- Initial database migration
-- ASP.NET Core API host
-- Separate Hangfire worker host
-- Unit test project
-- Architecture and development roadmap documents
+### Not tested yet
+
+- Real OpenAI requests
+- Real news feeds
+- Publishing to a live Substack account
+- The release workflow on GitHub
+
+**Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready. Articles already waiting are published too, so check them before you set it.
+
+Report security problems through [GitHub's private form](https://github.com/dvdrip/jrpg-watchtower/security/advisories/new), not in a public issue.
 
 ## Solution layout
 
@@ -22,21 +24,58 @@ The foundation is implemented:
 - `src/JrpgWatchtower.Core` - domain entities and enums
 - `src/JrpgWatchtower.Infrastructure` - EF Core and external integrations
 - `src/JrpgWatchtower.Worker` - background jobs
-- `src/JrpgWatchtower.Web` - React dashboard (planned)
+- `src/JrpgWatchtower.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docs/` - architecture and roadmap
 
-## Run the API
+## Set up
+
+You need the .NET 10 SDK, SQL Server or LocalDB, and Node 22.22.2 or later for the dashboard.
+
+Set `ConnectionStrings:JrpgWatchtower` if you don't use the default LocalDB. Then create the database before the first run, and again after pulling new migrations:
 
 ```powershell
-dotnet run --project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
-```
-
-Configure `ConnectionStrings:JrpgWatchtower` with SQL Server or LocalDB before applying migrations:
-
-```powershell
+dotnet tool restore
 dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
 ```
+
+## Run the API and worker
+
+```powershell
+dotnet run --project src/JrpgWatchtower.Api
+```
+
+```powershell
+dotnet run --project src/JrpgWatchtower.Worker
+```
+
+## Run the dashboard
+
+Start the API, then in another terminal:
+
+```powershell
+cd src/JrpgWatchtower.Web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The dashboard is optional: the worker runs without it.
+
+Release builds include the dashboard in the API's `wwwroot` folder, so the API serves both. The API has no sign-in and only answers on localhost. Don't expose it to a network.
+
+## Run a release
+
+Each release has three zips for 64-bit Windows: `api`, `worker` and `database`. They need the ASP.NET Core 10 runtime.
+
+1. Unzip each into its own folder. If you don't use the default LocalDB, set `ConnectionStrings:JrpgWatchtower` in the `appsettings.json` of all three.
+2. Run `migrate.exe` in the database folder. Do this again after each update.
+3. To publish to Substack, install the browser once from the worker folder:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File playwright.ps1 install chromium
+   ```
+
+4. Start `JrpgWatchtower.Api.exe` and `JrpgWatchtower.Worker.exe`, each from its own folder. The API prints the dashboard address.
 
 ## Test
 
@@ -45,6 +84,8 @@ dotnet test JrpgWatchtower.sln
 ```
 
 The SQL tests create and drop their own `JrpgWatchtower_Test_<guid>` databases, on LocalDB or on the server in `JRPG_TEST_CONNECTION`. They are skipped if neither is available.
+
+For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/JrpgWatchtower.Web`.
 
 ## RSS discovery
 
@@ -70,11 +111,13 @@ Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthiness
 
 The worker checks for approved or draft verified articles every 15 minutes. Configure `Substack:NewPostUrl` with the authenticated Substack post editor URL. Set `Substack:Headless=false` to allow the first browser session to complete login; the persistent profile is stored under the local application data directory by default.
 
+The worker uses Playwright's Chromium. When running from source, build first, then run `playwright.ps1 install chromium` from `src/JrpgWatchtower.Worker/bin/Debug/net10.0`.
+
 Publishing is blocked for non-verified articles, and articles stay queued while `Substack:NewPostUrl` is empty. An article only counts as published when a public post address (`/p/<slug>`) is found.
 
 - A failure before the final publish click is retried, up to three attempts.
 - An interrupted attempt, or any failure after the final click, is never retried. The article gets status `Failed` and the reason is in `Publications.LastError`.
 
-To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`).
+To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`). If the post is there, set it to `3` (`Published`).
 
 The publish flow has not been tested against a live Substack account.
