@@ -1,6 +1,8 @@
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
+using System.Net;
 using System.ServiceModel.Syndication;
+using System.Text.RegularExpressions;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using System.Net.Http;
@@ -60,15 +62,14 @@ public sealed class RssNewsSourceProvider(
                         ?.Uri.ToString()
                         ?? item.Id;
 
-                    var description = item.Summary?.Text;
-                    if (description is not null)
-                    {
-                        description = XmlEscape.Removal(description);
-                    }
+                    // Atom feeds can have the text in the content instead of the summary.
+                    var description = string.IsNullOrWhiteSpace(item.Summary?.Text)
+                        ? (item.Content as TextSyndicationContent)?.Text
+                        : item.Summary.Text;
 
                     return new DiscoveredNewsDto(
                         item.Title?.Text?.Trim() ?? NewsMetadataNormalizer.UntitledTitle,
-                        description?.Trim(),
+                        description is null ? null : HtmlToText(description),
                         sourceUrl,
                         ReadPublishDate(item));
                 }).Where(item => !string.IsNullOrWhiteSpace(item.SourceUrl))
@@ -131,17 +132,10 @@ public sealed class RssNewsSourceProvider(
             return null;
         }
     }
-}
 
-internal static class XmlEscape
-{
-    public static string Removal(string value)
+    private static string HtmlToText(string html)
     {
-        return System.Text.RegularExpressions.Regex.Replace(
-            value,
-            "<[^>]*>",
-            string.Empty,
-            System.Text.RegularExpressions.RegexOptions.None,
-            TimeSpan.FromSeconds(1)).Trim();
+        var text = Regex.Replace(html, "<[^>]*>", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(1));
+        return WebUtility.HtmlDecode(text).Trim();
     }
 }

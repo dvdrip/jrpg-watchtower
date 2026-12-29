@@ -78,7 +78,10 @@ public sealed class DashboardQueryService(
         }
 
         var page = await ToPageAsync(
-            items.OrderByDescending(item => item.DiscoveredAt).ThenBy(item => item.Id),
+            // A missing or future publish date falls back to when the story was found.
+            items
+                .OrderByDescending(item => item.PublishedAt < item.DiscoveredAt ? item.PublishedAt : item.DiscoveredAt)
+                .ThenBy(item => item.Id),
             item => new NewsListItemDto(
                 item.Id,
                 item.Title,
