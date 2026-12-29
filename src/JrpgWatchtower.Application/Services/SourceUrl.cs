@@ -17,6 +17,8 @@ public static class SourceUrl
         "mc_eid"
     };
 
+    private static readonly string[] EscapedPathCharacters = ["%2e", "%2f", "%5c"];
+
     public static string Normalize(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
@@ -28,7 +30,8 @@ public static class SourceUrl
         string host;
         try
         {
-            host = uri.IdnHost.ToLowerInvariant();
+            // IdnHost drops the brackets of an IPv6 address.
+            host = (uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost).ToLowerInvariant();
         }
         catch (UriFormatException exception)
         {
@@ -74,9 +77,10 @@ public static class SourceUrl
             return true;
         }
 
-        // Some servers resolve escaped dot segments after matching the path.
+        // Some servers decode the path again after matching it.
         var pagePath = Uri.UnescapeDataString(page.AbsolutePath).Replace('\\', '/');
         return !pagePath.Split('/').Contains("..") &&
+               !EscapedPathCharacters.Any(escaped => pagePath.Contains(escaped, StringComparison.OrdinalIgnoreCase)) &&
                (pagePath + "/").StartsWith(sitePath + "/", StringComparison.Ordinal);
     }
 
