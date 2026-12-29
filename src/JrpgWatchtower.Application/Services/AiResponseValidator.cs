@@ -116,10 +116,11 @@ public static class AiResponseValidator
         ArgumentNullException.ThrowIfNull(response);
         if (string.IsNullOrWhiteSpace(response.Title) ||
             response.Title.Length > 500 ||
+            response.Subtitle?.Length > 500 ||
             string.IsNullOrWhiteSpace(response.BodyMarkdown) ||
             string.IsNullOrWhiteSpace(response.WritingModel))
         {
-            throw new ArgumentException("The generated article must include a title, body, and writing model.", nameof(response));
+            throw new ArgumentException("The generated article must include a title, body, and writing model; title and subtitle are limited to 500 characters.", nameof(response));
         }
     }
 
