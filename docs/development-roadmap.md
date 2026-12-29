@@ -35,3 +35,4 @@
 - Rename the project to Tavern Board and cover all RPGs.
 - Read more news sources, including official Steam news.
 - Add a "My games" filter that shows only news about watchlist games.
+- Write articles with free AI: Gemini first, then a local model.

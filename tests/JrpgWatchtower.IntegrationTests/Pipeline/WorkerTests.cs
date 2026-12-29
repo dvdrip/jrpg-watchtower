@@ -71,6 +71,7 @@ public class WorkerTests : PipelineTest
     private IHost BuildHost() => WorkerHost.Build(
     [
         $"--ConnectionStrings:JrpgWatchtower={Database.ConnectionString}",
+        "--Gemini:ApiKey=",
         "--OpenAI:ApiKey=",
         "--Substack:NewPostUrl="
     ]);

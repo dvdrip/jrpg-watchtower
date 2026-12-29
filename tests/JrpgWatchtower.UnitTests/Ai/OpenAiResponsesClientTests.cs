@@ -20,12 +20,13 @@ public class OpenAiResponsesClientTests
         });
         var client = CreateClient(handler);
 
-        var result = await client.GenerateStructuredAsync<TestOutput>(
-            "System instructions",
-            "Story input",
-            "test_output",
-            JsonNode.Parse("""{"type":"object","properties":{"value":{"type":"string"}},"required":["value"],"additionalProperties":false}""")!,
-            true,
+        var (result, _) = await client.GenerateWithSourcesAsync<TestOutput>(
+            new AiRequest(
+                "System instructions",
+                "Story input",
+                "test_output",
+                JsonNode.Parse("""{"type":"object","properties":{"value":{"type":"string"}},"required":["value"],"additionalProperties":false}""")!),
+            enableWebSearch: true,
             CancellationToken.None);
 
         Assert.Equal("verified", result.Value);
@@ -43,12 +44,12 @@ public class OpenAiResponsesClientTests
             new HttpClient(handler),
             Options.Create(new OpenAiOptions { Model = "gpt-4.1-mini" }));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GenerateStructuredAsync<TestOutput>(
-            "System instructions",
-            "Story input",
-            "test_output",
-            JsonNode.Parse("""{"type":"object"}""")!,
-            false,
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GenerateAsync<TestOutput>(
+            new AiRequest(
+                "System instructions",
+                "Story input",
+                "test_output",
+                JsonNode.Parse("""{"type":"object"}""")!),
             CancellationToken.None));
     }
 

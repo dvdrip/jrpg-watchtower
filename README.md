@@ -10,7 +10,7 @@ RSS discovery, AI verification and writing, Substack publishing and the dashboar
 
 ### Not tested yet
 
-- Real OpenAI requests
+- Real OpenAI and Gemini requests
 - Publishing to a live Substack account
 - The release workflow on GitHub
 
@@ -102,7 +102,22 @@ The discovery provider normalizes feed URLs, removes tracking parameters, comput
 
 ## AI configuration
 
-The worker and API use the OpenAI Responses API for structured outputs; research also uses its built-in web search. Set `OPENAI_API_KEY` in the environment (or `OpenAI__ApiKey` in local environment configuration) and optionally set `OpenAI__Model`. No credentials are committed. The default model is `gpt-4.1-mini`. Without an API key, the worker leaves discovered stories queued.
+The worker needs an AI to write articles. Without one, stories stay queued. Settings go in the worker's `appsettings.json` or in the environment, where `LocalAi:Model` is written `LocalAi__Model`. Keep keys in the environment.
+
+| AI | Turn it on with | Cost |
+|---|---|---|
+| Google Gemini | `GEMINI_API_KEY` | Free tier, if the Google project has no billing account |
+| Local model through [Ollama](https://ollama.com) | `LocalAi:Model`, such as `granite4.1:8b` | Free |
+| OpenAI | `OPENAI_API_KEY` | Paid |
+
+- **Both free ones set:** Gemini is used first. When it runs out or is down, the local model takes over, and Gemini is tried again after 10 minutes.
+- **Any free one set:** OpenAI is not used, even if its key is there.
+- **Models:** change them with `Gemini:Model` and `OpenAI:Model`. The defaults are `gemini-3.5-flash-lite` and `gpt-4.1-mini`. Ollama's address is `LocalAi:BaseUrl`.
+- **Privacy:** Google may use what is sent on the free tier to improve its products. Only public posts and your watchlist are sent.
+
+### What the free AIs write about
+
+OpenAI searches the web to check a story. The free ones can't, so they only write from official posts: stories where every source is marked Official, that match your watchlist and are at most 14 days old. The AI picks sentences from the post, and only those sentences count as facts for the article. Stories that were already started can be older. Other stories stay in the news list, but don't become articles.
 
 The AI services validate all responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
 
