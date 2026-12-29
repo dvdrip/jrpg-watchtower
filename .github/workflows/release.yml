@@ -11,17 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   package:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Only release commits that are on main
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor HEAD origin/main
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test tests/JrpgWatchtower.UnitTests -c Release
       - run: |
           dotnet publish src/JrpgWatchtower.Api -c Release -o out/api
           dotnet publish src/JrpgWatchtower.Worker -c Release -o out/worker
