@@ -92,7 +92,7 @@ public sealed class OpenAiStoryResearchService(OpenAiResponsesClient client) : I
         CancellationToken cancellationToken = default)
     {
         var (response, searchedUrls) = await client.GenerateWithSourcesAsync<StoryResearchResponse>(
-            "Research this JRPG news item using web search. Find the original announcement or reporting and independent corroboration. Record source URLs, titles, and publication dates. Separate confirmed facts from speculation. Cite sources for every confirmed claim. Do not treat syndicated copies or sources repeating the same report as independent. Flag rumors and materially contradictory evidence. Never infer facts that the sources do not support. Keep the summary under 4000 characters.",
+            "Research this RPG or related game news item using web search. Find the original announcement or reporting and independent corroboration. Record source URLs, titles, and publication dates. Separate confirmed facts from speculation. Cite sources for every confirmed claim. Do not treat syndicated copies or sources repeating the same report as independent. Flag rumors and materially contradictory evidence. Never infer facts that the sources do not support. Keep the summary under 4000 characters.",
             JsonSerializer.Serialize(request),
             "story_research",
             Schema,
