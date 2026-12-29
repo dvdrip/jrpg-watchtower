@@ -32,9 +32,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # The worker gets the Windows browser driver, since it is set up for LocalDB and a visible browser.
       - run: |
           dotnet publish src/JrpgWatchtower.Api -c Release -o out/api
-          dotnet publish src/JrpgWatchtower.Worker -c Release -o out/worker
+          dotnet publish src/JrpgWatchtower.Worker -c Release -r win-x64 --self-contained false -o out/worker
+      - name: Build the database migration tool
+        run: |
+          mkdir -p out/database
+          dotnet tool restore
+          dotnet ef migrations bundle --configuration Release -r win-x64 \
+            --project src/JrpgWatchtower.Infrastructure --startup-project src/JrpgWatchtower.Api \
+            -o out/database/migrate.exe
+          cp src/JrpgWatchtower.Api/appsettings.json out/database/
       - name: Build the dashboard
         working-directory: src/JrpgWatchtower.Web
         run: |
