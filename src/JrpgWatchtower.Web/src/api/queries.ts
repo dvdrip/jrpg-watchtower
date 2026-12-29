@@ -52,6 +52,7 @@ export const sourcesQuery = () =>
   queryOptions({
     queryKey: SOURCES_KEY,
     queryFn: ({ signal }) => request<NewsSource[]>('/sources', { signal }),
+    refetchInterval: 60_000,
   });
 
 export interface NewsFilters {

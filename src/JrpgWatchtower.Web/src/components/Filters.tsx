@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { enumLabel } from '../lib/format.ts';
 
 interface FilterSelectProps {
@@ -28,25 +28,19 @@ export function FilterSelect({ label, value, options, onChange }: FilterSelectPr
 interface SearchBoxProps {
   label: string;
   value: string;
-  onSearch: (value: string) => void;
+  onChange: (value: string) => void;
+  onSearch: () => void;
 }
 
-export function SearchBox({ label, value, onSearch }: SearchBoxProps) {
+export function SearchBox({ label, value, onChange, onSearch }: SearchBoxProps) {
   const id = useId();
-  const [draft, setDraft] = useState(value);
-  const [applied, setApplied] = useState(value);
-  // Follow the URL when the Back button changes it.
-  if (applied !== value) {
-    setApplied(value);
-    setDraft(value);
-  }
   return (
     <form
       role="search"
       className="filter filter-search"
       onSubmit={(event) => {
         event.preventDefault();
-        onSearch(draft.trim());
+        onSearch();
       }}
     >
       <label htmlFor={id}>{label}</label>
@@ -55,8 +49,8 @@ export function SearchBox({ label, value, onSearch }: SearchBoxProps) {
           id={id}
           type="search"
           maxLength={200}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
         />
         <button type="submit" className="button">
           Search

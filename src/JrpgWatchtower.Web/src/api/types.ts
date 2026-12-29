@@ -24,7 +24,14 @@ export const PROCESSING_STATUSES = [
   'Failed',
   'Ignored',
 ] as const;
-export const ARTICLE_STATUSES = ['Draft', 'Approved', 'Publishing', 'Published', 'Rejected'] as const;
+export const ARTICLE_STATUSES = [
+  'Draft',
+  'Approved',
+  'Publishing',
+  'Published',
+  'Failed',
+  'Rejected',
+] as const;
 export const PUBLICATION_STATUSES = ['Pending', 'Publishing', 'Published', 'Failed'] as const;
 export const JOB_TYPES = [
   'Discovery',
@@ -72,7 +79,7 @@ export interface DashboardSummary {
   discoveredLast24Hours: number;
   newsByProcessingStatus: Record<ProcessingStatus, number>;
   newsByVerificationStatus: Record<VerificationStatus, number>;
-  articlesByStatus: Record<ArticleStatus, number>;
+  articlesByStatus: Partial<Record<ArticleStatus, number>>;
   publicationsByStatus: Record<PublicationStatus, number>;
   lastSourceCheckAt: string | null;
   recentFailures: Job[];

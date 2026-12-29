@@ -6,15 +6,18 @@ import { DataTable, type Column } from '../components/DataTable.tsx';
 import { ExternalLink } from '../components/ExternalLink.tsx';
 import { EmptyState, Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
-import { ActiveStatus } from '../components/StatusTag.tsx';
+import { ActiveStatus, StatusTag } from '../components/StatusTag.tsx';
 import { Time } from '../components/Time.tsx';
 import { enumLabel } from '../lib/format.ts';
 import { toFormErrors } from '../lib/formErrors.ts';
+import { isLate } from '../lib/sourceHealth.ts';
+import { useNow } from '../lib/useNow.ts';
 import { SourceDialog } from './SourceDialog.tsx';
 
 export function SourcesPage() {
   const query = useQuery(sourcesQuery());
   const toggle = useSaveSource();
+  const now = useNow();
   const [dialog, setDialog] = useState<{ source?: NewsSource } | null>(null);
   const [message, setMessage] = useState('');
   const [toggleError, setToggleError] = useState('');
@@ -43,7 +46,19 @@ export function SourcesPage() {
     { header: 'State', cell: (source) => <ActiveStatus active={source.isActive} /> },
     { header: 'Type', cell: (source) => enumLabel(source.sourceType) },
     { header: 'Reliability', cell: (source) => source.reliabilityLevel },
-    { header: 'Last checked', cell: (source) => <Time value={source.lastCheckedAt} empty="Never" /> },
+    {
+      header: 'Last checked',
+      cell: (source) => (
+        <>
+          <Time value={source.lastCheckedAt} empty="Never" />
+          {isLate(source, now) && (
+            <div>
+              <StatusTag tone="warn">Late</StatusTag>
+            </div>
+          )}
+        </>
+      ),
+    },
     {
       header: 'Addresses',
       className: 'col-wide',
