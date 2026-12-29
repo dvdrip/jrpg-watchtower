@@ -1,10 +1,10 @@
+using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Core.Entities;
 using JrpgWatchtower.Core.Enums;
 using JrpgWatchtower.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using System.Xml;
 
 namespace JrpgWatchtower.Infrastructure.NewsSources;
 
@@ -16,6 +16,7 @@ public sealed class RssDiscoveryService(
     public async Task<int> DiscoverAsync(CancellationToken cancellationToken = default)
     {
         var sources = await dbContext.NewsSources
+            .AsNoTracking()
             .Where(source => source.IsActive &&
                              source.SourceType == NewsSourceType.Rss &&
                              source.FeedUrl != null)
@@ -24,88 +25,128 @@ public sealed class RssDiscoveryService(
         var ingested = 0;
         foreach (var source in sources)
         {
+            IReadOnlyCollection<DiscoveredNewsDto> items;
             try
             {
-                var items = await provider.RetrieveAsync(source.Id, source.FeedUrl!, cancellationToken);
-                foreach (var item in items)
-                {
-                    string normalizedUrl;
-                    try
-                    {
-                        normalizedUrl = NewsMetadataNormalizer.NormalizeUrl(item.SourceUrl);
-                    }
-                    catch (ArgumentException)
-                    {
-                        logger.LogWarning(
-                            "Skipping RSS item with invalid URL {SourceUrl} from source {SourceId}",
-                            item.SourceUrl,
-                            source.Id);
-                        continue;
-                    }
-
-                    var contentHash = NewsMetadataNormalizer.ComputeContentHash(
-                        item.Title,
-                        item.Description,
-                        normalizedUrl);
-
-                    var existing = await dbContext.NewsItems
-                        .Where(newsItem =>
-                            newsItem.NormalizedUrl == normalizedUrl ||
-                            newsItem.ContentHash == contentHash)
-                        .OrderBy(newsItem => newsItem.DiscoveredAt)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (existing is not null)
-                    {
-                        continue;
-                    }
-
-                    var newsItem = new NewsItem
-                    {
-                        Title = item.Title[..Math.Min(item.Title.Length, 500)],
-                        Description = item.Description is null
-                            ? null
-                            : item.Description[..Math.Min(item.Description.Length, 4000)],
-                        OriginalUrl = item.SourceUrl,
-                        NormalizedUrl = normalizedUrl,
-                        PublishedAt = item.PublishedAt,
-                        ContentHash = contentHash
-                    };
-
-                    newsItem.Sources.Add(new NewsItemSource
-                    {
-                        NewsItem = newsItem,
-                        NewsSourceId = source.Id,
-                        SourceUrl = normalizedUrl,
-                        SourceTitle = item.Title[..Math.Min(item.Title.Length, 500)],
-                        PublishedAt = item.PublishedAt,
-                        IsPrimarySource = source.ReliabilityLevel == ReliabilityLevel.Official,
-                        IsIndependentConfirmation = false
-                    });
-
-                    dbContext.NewsItems.Add(newsItem);
-                    await dbContext.SaveChangesAsync(cancellationToken);
-                    ingested++;
-                }
-
-                source.LastCheckedAt = DateTimeOffset.UtcNow;
+                items = await provider.RetrieveAsync(source.Id, source.FeedUrl!, cancellationToken);
             }
-            catch (Exception exception) when (
-                !cancellationToken.IsCancellationRequested &&
-                exception is HttpRequestException or
-                TaskCanceledException or
-                XmlException or
-                InvalidOperationException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(
                     exception,
                     "Unable to retrieve RSS source {SourceId} ({SourceName})",
                     source.Id,
                     source.Name);
+                continue;
             }
+
+            foreach (var item in items)
+            {
+                try
+                {
+                    if (await IngestAsync(source, item, cancellationToken))
+                    {
+                        ingested++;
+                    }
+                }
+                catch (DbUpdateException exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogWarning(
+                        exception,
+                        "Unable to save RSS item {SourceUrl} from source {SourceId}",
+                        item.SourceUrl,
+                        source.Id);
+                }
+                finally
+                {
+                    // A failed entity left in the tracker would fail every later save.
+                    dbContext.ChangeTracker.Clear();
+                }
+            }
+
+            var checkedAt = DateTimeOffset.UtcNow;
+            await dbContext.NewsSources
+                .Where(newsSource => newsSource.Id == source.Id)
+                .ExecuteUpdateAsync(
+                    update => update.SetProperty(newsSource => newsSource.LastCheckedAt, checkedAt),
+                    cancellationToken);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
         return ingested;
     }
+
+    private async Task<bool> IngestAsync(
+        NewsSource source,
+        DiscoveredNewsDto item,
+        CancellationToken cancellationToken)
+    {
+        string normalizedUrl;
+        try
+        {
+            normalizedUrl = NewsMetadataNormalizer.NormalizeUrl(item.SourceUrl);
+        }
+        catch (ArgumentException)
+        {
+            logger.LogWarning(
+                "Skipping RSS item with invalid URL {SourceUrl} from source {SourceId}",
+                item.SourceUrl,
+                source.Id);
+            return false;
+        }
+
+        var contentHash = NewsMetadataNormalizer.ComputeContentHash(
+            item.Title,
+            item.Description,
+            normalizedUrl);
+
+        var existingId = await dbContext.NewsItems
+            .Where(newsItem =>
+                newsItem.NormalizedUrl == normalizedUrl ||
+                newsItem.ContentHash == contentHash)
+            .OrderBy(newsItem => newsItem.NormalizedUrl == normalizedUrl ? 0 : 1)
+            .ThenBy(newsItem => newsItem.DiscoveredAt)
+            .Select(newsItem => (Guid?)newsItem.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var itemSource = new NewsItemSource
+        {
+            NewsSourceId = source.Id,
+            SourceUrl = normalizedUrl,
+            SourceTitle = Truncate(item.Title, 500),
+            PublishedAt = item.PublishedAt,
+            IsPrimarySource = source.ReliabilityLevel == ReliabilityLevel.Official,
+            IsIndependentConfirmation = false
+        };
+
+        if (existingId is { } newsItemId)
+        {
+            var isLinked = await dbContext.NewsItemSources.AnyAsync(
+                link => link.NewsItemId == newsItemId && link.NewsSourceId == source.Id,
+                cancellationToken);
+            if (!isLinked)
+            {
+                itemSource.NewsItemId = newsItemId;
+                dbContext.NewsItemSources.Add(itemSource);
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            return false;
+        }
+
+        dbContext.NewsItems.Add(new NewsItem
+        {
+            Title = Truncate(item.Title, 500),
+            Description = item.Description is null ? null : Truncate(item.Description, 4000),
+            OriginalUrl = item.SourceUrl,
+            NormalizedUrl = normalizedUrl,
+            PublishedAt = item.PublishedAt,
+            ContentHash = contentHash,
+            Sources = { itemSource }
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private static string Truncate(string value, int maxLength) =>
+        value[..Math.Min(value.Length, maxLength)];
 }
