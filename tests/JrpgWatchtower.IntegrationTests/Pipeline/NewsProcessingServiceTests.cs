@@ -297,14 +297,80 @@ public class NewsProcessingServiceTests : PipelineTest
         Assert.False(await QueryAsync(context => context.Articles.AnyAsync()));
     }
 
-    public static TheoryData<string> TransientFailures => ["429", "500", "503", "network", "timeout"];
+    [SqlTheory]
+    [InlineData("401", 1)]
+    [InlineData("403", 1)]
+    [InlineData("404", 1)]
+    [InlineData("429", 1)]
+    [InlineData("network", 1)]
+    [InlineData("503", 2)]
+    [InlineData("timeout", 2)]
+    public async Task UnavailableServiceNeverFailsAStory(string failure, int callsPerRun)
+    {
+        await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(NewsItem(ProcessingStatus.Discovered), NewsItem(ProcessingStatus.Discovered));
+        var calls = 0;
+        ai.FailClassify = _ =>
+        {
+            calls++;
+            return Failure(failure);
+        };
+
+        for (var run = 0; run < 6; run++)
+        {
+            await RunAsync();
+        }
+
+        Assert.Equal(6 * callsPerRun, calls);
+        Assert.Equal(3, await CountAsync(ProcessingStatus.Discovered));
+
+        ai.FailClassify = _ => null;
+        await RunAsync();
+        Assert.Equal(3, await CountAsync(ProcessingStatus.ArticleGenerated));
+    }
 
     [SqlTheory]
-    [MemberData(nameof(TransientFailures))]
-    public async Task TransientFailureIsRetriedByTheNextRun(string failure)
+    [InlineData("503")]
+    [InlineData("timeout")]
+    public async Task StoriesThatKeepFailingAreGivenUpWithoutHoldingUpOthers(string failure)
+    {
+        var first = await SeedItemAsync(ProcessingStatus.Discovered);
+        var second = NewsItem(ProcessingStatus.Discovered);
+        second.DiscoveredAt = first.DiscoveredAt.AddMinutes(1);
+        await SeedAsync(second);
+        ai.FailClassify = title => title == first.Title || title == second.Title ? Failure(failure) : null;
+
+        for (var run = 1; run <= 5; run++)
+        {
+            Assert.Equal(2, await CountAsync(ProcessingStatus.Discovered));
+            await SeedAsync(NewsItem(ProcessingStatus.Discovered));
+            await RunAsync();
+            Assert.Equal(run, await CountAsync(ProcessingStatus.ArticleGenerated));
+        }
+
+        Assert.Equal(2, await CountAsync(ProcessingStatus.Failed));
+    }
+
+    [SqlFact]
+    public async Task OnlyStoryThatAlwaysTimesOutIsGivenUp()
+    {
+        await SeedItemAsync(ProcessingStatus.Discovered);
+        ai.FailClassify = _ => Failure("timeout");
+
+        for (var run = 0; run < 5; run++)
+        {
+            Assert.Equal(1, await CountAsync(ProcessingStatus.Discovered));
+            await RunAsync();
+        }
+
+        Assert.Equal(1, await CountAsync(ProcessingStatus.Failed));
+    }
+
+    [SqlFact]
+    public async Task InterruptedStageIsResumedAfterAnOutage()
     {
         var item = await SeedItemAsync(ProcessingStatus.Discovered);
-        ai.OnEvaluate = () => throw Failure(failure);
+        ai.OnEvaluate = () => throw Failure("503");
         await RunAsync();
         Assert.Equal(ProcessingStatus.EditorialEvaluation, (await LoadAsync(item.Id)).ProcessingStatus);
 
@@ -312,39 +378,24 @@ public class NewsProcessingServiceTests : PipelineTest
         await RunAsync();
 
         Assert.Equal(ProcessingStatus.ArticleGenerated, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(1, ai.Researched);
     }
 
     [SqlFact]
-    public async Task TransientFailuresAreLimitedAndDoNotUseUpOtherItems()
+    public async Task RejectedRequestFailsOnlyItsStory()
     {
         var first = await SeedItemAsync(ProcessingStatus.Discovered);
-        var second = NewsItem(ProcessingStatus.Discovered);
-        second.DiscoveredAt = first.DiscoveredAt.AddMinutes(1);
-        await SeedAsync(second);
-        ai.OnClassify = () => throw Failure("503");
+        await SeedAsync(NewsItem(ProcessingStatus.Discovered));
+        ai.FailClassify = title => title == first.Title ? Failure("400") : null;
 
-        for (var run = 0; run < 4; run++)
-        {
-            await RunAsync();
-        }
-
-        Assert.Equal(ProcessingStatus.Discovered, (await LoadAsync(first.Id)).ProcessingStatus);
         await RunAsync();
+
         Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(first.Id)).ProcessingStatus);
-        Assert.Equal(5, await QueryAsync(context => context.ProcessingJobs.CountAsync()));
-        Assert.Equal(ProcessingStatus.Discovered, (await LoadAsync(second.Id)).ProcessingStatus);
+        Assert.Equal(1, await CountAsync(ProcessingStatus.ArticleGenerated));
     }
 
-    [SqlFact]
-    public async Task PermanentFailureIsNotRetried()
-    {
-        var item = await SeedItemAsync(ProcessingStatus.Discovered);
-        ai.OnClassify = () => throw Failure("401");
-
-        await RunAsync();
-
-        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
-    }
+    private Task<int> CountAsync(ProcessingStatus status) =>
+        QueryAsync(context => context.NewsItems.CountAsync(item => item.ProcessingStatus == status));
 
     private static Exception Failure(string kind) => kind switch
     {
@@ -421,6 +472,7 @@ public class NewsProcessingServiceTests : PipelineTest
         IArticleWritingService
     {
         public Action? OnClassify { get; set; }
+        public Func<string, Exception?> FailClassify { get; set; } = _ => null;
         public Action? OnEvaluate { get; set; }
         public ResearchSourceDto? Source { get; set; }
         public Func<StoryResearchResponse, StoryResearchResponse> ChangeResearch { get; set; } = research => research;
@@ -444,6 +496,11 @@ public class NewsProcessingServiceTests : PipelineTest
             StoryClassificationRequest request, CancellationToken cancellationToken)
         {
             OnClassify?.Invoke();
+            if (FailClassify(request.Title) is { } failure)
+            {
+                throw failure;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(new StoryClassificationResponse(
                 request.Watchlist.First().EntryId, NewsCategory.NewGame, 90, "Match", true));
