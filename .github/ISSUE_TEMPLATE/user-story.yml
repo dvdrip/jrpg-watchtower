@@ -1,6 +1,7 @@
 name: User story
 description: A new capability
 labels: [user-story]
+type: Feature
 body:
   - type: textarea
     id: story
