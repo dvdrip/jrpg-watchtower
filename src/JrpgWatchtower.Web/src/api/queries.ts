@@ -58,6 +58,7 @@ export const sourcesQuery = () =>
 export interface NewsFilters {
   processingStatus?: ProcessingStatus;
   verificationStatus?: VerificationStatus;
+  watchlistOnly?: 'true';
   search?: string;
   page: number;
 }

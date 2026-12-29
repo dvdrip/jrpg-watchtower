@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { Paged } from '../api/types.ts';
 import { formatNumber } from '../lib/format.ts';
@@ -35,10 +36,19 @@ interface PagedResultsProps<T> {
   columns: Column<T>[];
   rowKey: (row: T) => string;
   filtered: boolean;
+  filteredHint?: ReactNode;
   emptyText: string;
 }
 
-export function PagedResults<T>({ noun, query, columns, rowKey, filtered, emptyText }: PagedResultsProps<T>) {
+export function PagedResults<T>({
+  noun,
+  query,
+  columns,
+  rowKey,
+  filtered,
+  filteredHint,
+  emptyText,
+}: PagedResultsProps<T>) {
   return (
     <section id="results" tabIndex={-1} aria-label={`List of ${noun}`} className="results">
       <p className="muted" role="status">
@@ -49,6 +59,7 @@ export function PagedResults<T>({ noun, query, columns, rowKey, filtered, emptyT
           if (totalCount === 0) {
             return filtered ? (
               <EmptyState title={`No matching ${noun}`}>
+                {filteredHint && <p>{filteredHint}</p>}
                 <p>
                   <Link to={{ search: '' }} onClick={focusResults}>
                     Clear filters
