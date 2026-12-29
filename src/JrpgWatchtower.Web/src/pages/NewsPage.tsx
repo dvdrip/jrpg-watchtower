@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { newsQuery } from '../api/queries.ts';
 import { PROCESSING_STATUSES, VERIFICATION_STATUSES, type NewsListItem } from '../api/types.ts';
 import type { Column } from '../components/DataTable.tsx';
-import { FilterSelect, SearchBox } from '../components/Filters.tsx';
+import { FilterCheckbox, FilterSelect, SearchBox } from '../components/Filters.tsx';
 import { Page } from '../components/Page.tsx';
 import { PagedResults } from '../components/PagedResults.tsx';
 import { Status } from '../components/StatusTag.tsx';
@@ -16,7 +16,8 @@ import { useSearchDraft } from '../lib/useSearchDraft.ts';
 const FILTERS = {
   processingStatus: PROCESSING_STATUSES,
   verificationStatus: VERIFICATION_STATUSES,
-};
+  watchlistOnly: ['true'],
+} as const;
 
 export function NewsPage() {
   const { filters, search, page, setFilters } = useListParams(FILTERS);
@@ -77,6 +78,11 @@ export function NewsPage() {
           options={VERIFICATION_STATUSES}
           onChange={(verificationStatus) => applyFilters({ verificationStatus })}
         />
+        <FilterCheckbox
+          label="My games only"
+          checked={filters.watchlistOnly === 'true'}
+          onChange={(checked) => applyFilters({ watchlistOnly: checked ? 'true' : '' })}
+        />
       </div>
       <PagedResults
         noun="news items"
@@ -84,6 +90,14 @@ export function NewsPage() {
         columns={columns}
         rowKey={(item) => item.id}
         filtered={search !== '' || Object.keys(filters).length > 0}
+        filteredHint={
+          filters.watchlistOnly && (
+            <>
+              My games only shows news that matches an active entry on your{' '}
+              <Link to="/watchlist">watchlist</Link>.
+            </>
+          )
+        }
         emptyText="News appears after the worker checks your sources."
       />
     </Page>

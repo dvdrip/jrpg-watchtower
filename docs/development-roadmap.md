@@ -29,3 +29,9 @@
 ## v0.5 - Dashboard
 
 - Build the React/Vite watchlist, news, research, article, and publication views.
+
+## v0.6 - RPG News
+
+- Rename the project to Tavern Board and cover all RPGs.
+- Read more news sources, including official Steam news.
+- Add a "My games" filter that shows only news about watchlist games.

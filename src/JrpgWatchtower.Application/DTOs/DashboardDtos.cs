@@ -113,6 +113,7 @@ public sealed record NewsQuery : PagedQuery
 {
     public ProcessingStatus? ProcessingStatus { get; init; }
     public VerificationStatus? VerificationStatus { get; init; }
+    public bool? WatchlistOnly { get; init; }
 
     [StringLength(RequestRules.MaxSearchLength)]
     public string? Search { get; init; }
