@@ -13,6 +13,16 @@ public class NewsMetadataNormalizerTests
         Assert.Equal(expected, NewsMetadataNormalizer.NormalizeUrl(input));
     }
 
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html,x")]
+    [InlineData("ftp://example.com/story")]
+    [InlineData("/story")]
+    public void NormalizeUrl_RejectsAnythingButHttp(string input)
+    {
+        Assert.Throws<ArgumentException>(() => NewsMetadataNormalizer.NormalizeUrl(input));
+    }
+
     [Fact]
     public void ComputeContentHash_IsStableForEquivalentWhitespace()
     {
@@ -43,4 +53,24 @@ public class NewsMetadataNormalizerTests
 
         Assert.NotEqual(first, second);
     }
+
+    [Theory]
+    [InlineData("New JRPG announced", LongDescription, true)]
+    [InlineData("New JRPG announced", null, false)]
+    [InlineData("New JRPG announced", "Read more on our site.", false)]
+    [InlineData("(untitled)", LongDescription, false)]
+    [InlineData(" ", LongDescription, false)]
+    public void ComputeContentHash_IgnoresTheUrlOnlyForDistinctiveText(
+        string title,
+        string? description,
+        bool expectSameHash)
+    {
+        var first = NewsMetadataNormalizer.ComputeContentHash(title, description, "https://a.test/story");
+        var second = NewsMetadataNormalizer.ComputeContentHash(title, description, "https://b.test/other");
+
+        Assert.Equal(expectSameHash, first == second);
+    }
+
+    private const string LongDescription =
+        "The studio confirmed a new turn-based adventure for next spring, with a demo arriving in January.";
 }

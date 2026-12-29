@@ -1,0 +1,194 @@
+using JrpgWatchtower.Application.DTOs;
+using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Core.Entities;
+using JrpgWatchtower.Core.Enums;
+using JrpgWatchtower.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace JrpgWatchtower.IntegrationTests.Pipeline;
+
+public class RssDiscoveryServiceTests : PipelineTest
+{
+    private const string LongDescription =
+        "The studio confirmed a new turn-based adventure for next spring, with a demo arriving in January.";
+
+    [SqlFact]
+    public async Task CallerCancellationStopsTheRun()
+    {
+        await SeedAsync(Source("a"), Source("b"));
+        using var cancellation = new CancellationTokenSource();
+        var provider = new StubProvider(_ =>
+        {
+            cancellation.Cancel();
+            throw new TaskCanceledException();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DiscoverAsync(provider, token: cancellation.Token));
+
+        Assert.Equal(1, provider.Calls);
+    }
+
+    [SqlTheory]
+    [InlineData(typeof(TaskCanceledException))]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(InvalidDataException))]
+    public async Task FailedDownloadOnlyAffectsItsOwnSource(Type exceptionType)
+    {
+        await SeedAsync(Source("a"), Source("b"), Source("c"));
+        var calls = 0;
+        var provider = new StubProvider(feedUrl => ++calls == 2
+            ? throw (Exception)Activator.CreateInstance(exceptionType)!
+            : [Item(feedUrl + "/story")]);
+
+        Assert.Equal(2, await DiscoverAsync(provider));
+
+        Assert.Equal(3, provider.Calls);
+        Assert.Equal(2, await QueryAsync(context =>
+            context.NewsSources.CountAsync(source => source.LastCheckedAt != null)));
+    }
+
+    [SqlTheory]
+    [InlineData(900)]
+    [InlineData(3000)]
+    public async Task ItemThatCannotBeSavedOnlyAffectsItself(int urlLength)
+    {
+        await SeedAsync(Source("a"), Source("b"));
+        // Random text keeps SQL Server from compressing the key under the index limit.
+        var path = string.Concat(Enumerable.Range(0, 100).Select(_ => Guid.NewGuid().ToString("N")));
+        var provider = new StubProvider(feedUrl =>
+        [
+            Item(feedUrl + "/before"),
+            Item((feedUrl + "/" + path)[..urlLength]),
+            Item(feedUrl + "/after")
+        ]);
+
+        Assert.Equal(4, await DiscoverAsync(provider));
+
+        Assert.Equal(
+            ["https://a.test/feed/after", "https://a.test/feed/before", "https://b.test/feed/after", "https://b.test/feed/before"],
+            await QueryAsync(context => context.NewsItems
+                .Select(item => item.NormalizedUrl)
+                .OrderBy(url => url)
+                .ToArrayAsync()));
+        Assert.Equal(2, await QueryAsync(context =>
+            context.NewsSources.CountAsync(source => source.LastCheckedAt != null)));
+    }
+
+    [SqlFact]
+    public async Task ItemSavedByAnotherRunFirstDoesNotStopTheRun()
+    {
+        await SeedAsync(Source("a"));
+        var provider = new StubProvider(_ => [Item("https://a.test/raced"), Item("https://a.test/after")]);
+        var competitor = new CompetingInsert(() =>
+        {
+            var item = NewsItem(ProcessingStatus.Discovered);
+            item.NormalizedUrl = "https://a.test/raced";
+            return SeedAsync(item);
+        });
+
+        Assert.Equal(1, await DiscoverAsync(provider, competitor));
+
+        Assert.Equal(2, await QueryAsync(context => context.NewsItems.CountAsync()));
+    }
+
+    [SqlTheory]
+    [InlineData("https://shared.test/story", "https://shared.test/story")]
+    [InlineData("https://a.test/story", "https://b.test/other")]
+    public async Task SecondSourceOfAKnownStoryIsLinkedOnce(string firstUrl, string secondUrl)
+    {
+        await SeedAsync(Source("a"), Source("b"));
+        var provider = new StubProvider(feedUrl =>
+            [Item(feedUrl.Contains("a.test") ? firstUrl : secondUrl, LongDescription)]);
+
+        Assert.Equal(1, await DiscoverAsync(provider));
+        Assert.Equal(0, await DiscoverAsync(provider));
+
+        Assert.Equal(1, await QueryAsync(context => context.NewsItems.CountAsync()));
+        var links = await QueryAsync(context => context.NewsItemSources
+            .Include(link => link.NewsSource)
+            .OrderBy(link => link.NewsSource.Name)
+            .ToListAsync());
+        Assert.Collection(
+            links,
+            link => Assert.Equal(("a", firstUrl), (link.NewsSource.Name, link.SourceUrl)),
+            link => Assert.Equal(("b", secondUrl), (link.NewsSource.Name, link.SourceUrl)));
+        Assert.All(links, link => Assert.False(link.IsIndependentConfirmation));
+    }
+
+    [SqlTheory]
+    [InlineData("Weekly news", null)]
+    [InlineData("Weekly news", "Read more on our site.")]
+    [InlineData("(untitled)", LongDescription)]
+    public async Task GenericItemsAtDifferentUrlsStaySeparate(string title, string? description)
+    {
+        await SeedAsync(Source("a"));
+        var provider = new StubProvider(_ =>
+        [
+            new DiscoveredNewsDto(title, description, "https://a.test/1", null),
+            new DiscoveredNewsDto(title, description, "https://a.test/2", null)
+        ]);
+
+        Assert.Equal(2, await DiscoverAsync(provider));
+    }
+
+    private async Task<int> DiscoverAsync(
+        StubProvider provider,
+        IInterceptor? interceptor = null,
+        CancellationToken token = default)
+    {
+        var ingested = 0;
+        await RunAsync<IRssDiscoveryService>(
+            [],
+            services =>
+            {
+                services.AddSingleton<INewsSourceProvider>(provider);
+                if (interceptor is not null)
+                {
+                    services.ConfigureDbContext<JrpgWatchtowerDbContext>(options => options.AddInterceptors(interceptor));
+                }
+            },
+            async service => ingested = await service.DiscoverAsync(token));
+        return ingested;
+    }
+
+    private static DiscoveredNewsDto Item(string url, string? description = null) =>
+        new("Story", description, url, null);
+
+    private static NewsSource Source(string name) => new()
+    {
+        Name = name,
+        WebsiteUrl = $"https://{name}.test",
+        FeedUrl = $"https://{name}.test/feed"
+    };
+
+    private sealed class StubProvider(Func<string, DiscoveredNewsDto[]> retrieve) : INewsSourceProvider
+    {
+        public int Calls { get; private set; }
+
+        public Task<IReadOnlyCollection<DiscoveredNewsDto>> RetrieveAsync(
+            Guid newsSourceId, string feedUrl, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyCollection<DiscoveredNewsDto>>(retrieve(feedUrl));
+        }
+    }
+
+    private sealed class CompetingInsert(Func<Task> insert) : SaveChangesInterceptor
+    {
+        private bool done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!done)
+            {
+                done = true;
+                await insert();
+            }
+
+            return result;
+        }
+    }
+}
