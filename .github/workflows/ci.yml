@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dotnet:
+    name: .NET build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Start SQL Server
+        run: |
+          password="Ci1!$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          docker run -d --name sql -p 1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$password" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          echo "JRPG_TEST_CONNECTION=Server=localhost,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+      # Builds every project. `dotnet test` alone skips projects no test refers to.
+      - run: dotnet build JrpgWatchtower.sln -c Release
+      - name: Wait for SQL Server
+        run: |
+          for _ in $(seq 60); do
+            if docker logs sql 2>&1 | grep -q "Recovery is complete"; then exit 0; fi
+            sleep 1
+          done
+          docker logs sql
+          exit 1
+      - run: dotnet test JrpgWatchtower.sln -c Release --no-build --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dotnet-test-results
+          path: TestResults
+          if-no-files-found: ignore
+
+  web:
+    name: Dashboard lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/JrpgWatchtower.Web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The dashboard arrives in Phase 5; until then there is no lock file to install from.
+      - id: web
+        run: if [ -f package-lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7
+        if: steps.web.outputs.present
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/JrpgWatchtower.Web/package-lock.json
+      - if: steps.web.outputs.present
+        run: npm ci
+      - if: steps.web.outputs.present
+        run: npm run lint
+      - if: steps.web.outputs.present
+        run: npm test
+      - if: steps.web.outputs.present
+        run: npm run build

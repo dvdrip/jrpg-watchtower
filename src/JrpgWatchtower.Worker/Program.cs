@@ -1,4 +1,3 @@
-using JrpgWatchtower.Worker;
 using Hangfire;
 using JrpgWatchtower.Infrastructure;
 using JrpgWatchtower.Application.Interfaces;
