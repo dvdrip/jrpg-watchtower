@@ -514,7 +514,37 @@ public class NewsProcessingServiceTests : PipelineTest
     }
 
     [SqlFact]
-    public async Task FreeAiFinishesStoriesThatWereAlreadyStarted()
+    public async Task FreeAiLeavesStoriesItCannotResearchInTheQueue()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Researching);
+
+        await RunAsync(isFree: true);
+
+        Assert.Equal(ProcessingStatus.Researching, (await LoadAsync(item.Id)).ProcessingStatus);
+        Assert.Equal(0, ai.Researched);
+    }
+
+    [SqlFact]
+    public async Task AttemptsCountedBeforeTheMessageChangedStillCount()
+    {
+        var item = await SeedItemAsync(ProcessingStatus.Discovered);
+        await SeedAsync(Enumerable.Range(1, 4).Select(day => (object)new ProcessingJob
+        {
+            NewsItemId = item.Id,
+            JobType = ProcessingJobType.Classification,
+            Status = ProcessingJobStatus.Failed,
+            StartedAt = DateTimeOffset.UtcNow.AddDays(-day),
+            ErrorMessage = "OpenAI did not answer for this story: timeout"
+        }).ToArray());
+        ai.FailClassify = _ => Failure("timeout");
+
+        await RunAsync();
+
+        Assert.Equal(ProcessingStatus.Failed, (await LoadAsync(item.Id)).ProcessingStatus);
+    }
+
+    [SqlFact]
+    public async Task FreeAiFinishesStoriesThatWereAlreadyResearched()
     {
         var item = await SeedItemAsync(ProcessingStatus.ReadyToWrite);
         await SeedReportAsync(item, VerificationStatus.Verified);

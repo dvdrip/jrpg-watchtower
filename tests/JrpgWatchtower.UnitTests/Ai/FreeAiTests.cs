@@ -57,16 +57,20 @@ public class FreeAiTests
         Assert.Equal(0, local.Calls);
     }
 
-    [Fact]
-    public async Task Gemini_BadKeyIsNotBlamedOnTheStoryOrHidden()
+    [Theory]
+    [InlineData("API_KEY_INVALID", """{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""")]
+    [InlineData("FAILED_PRECONDITION", """{"error":{"status":"FAILED_PRECONDITION"}}""")]
+    [InlineData("INVALID_ARGUMENT", """{"error":{"status":"INVALID_ARGUMENT"}}""")]
+    [InlineData("BadRequest", "not JSON")]
+    public async Task Gemini_SetupProblemIsNotBlamedOnTheStoryOrHidden(string reason, string body)
     {
-        gemini.Reply = (HttpStatusCode.BadRequest,
-            """{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""");
+        gemini.Reply = (HttpStatusCode.BadRequest, body);
 
         var exception = await Assert.ThrowsAsync<HttpRequestException>(
             () => Client().GenerateAsync<Answer>(Request, CancellationToken.None));
 
-        Assert.Equal(HttpStatusCode.Unauthorized, exception.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, exception.StatusCode);
+        Assert.Equal($"Gemini returned HTTP 400 ({reason}).", exception.Message);
         Assert.DoesNotContain("test-key", exception.ToString());
         Assert.Equal(0, local.Calls);
     }
@@ -123,26 +127,57 @@ public class FreeAiTests
             () => Client(hasGemini: false).GenerateAsync<Answer>(Request, CancellationToken.None));
     }
 
-    [Theory]
-    [InlineData("Patch 1.2 is out now", true, true)]
-    [InlineData("it's   FREE. We hope", true, true)]
-    [InlineData("Patch 1.2 is out now", false, false)]
-    [InlineData("Patch 1.3 is out now", true, false)]
-    [InlineData("free", true, false)]
-    [InlineData("", true, false)]
-    public async Task Research_ConfirmsOnlyClaimsQuotedFromThePost(string quote, bool isConfirmed, bool expected)
+    [Fact]
+    public async Task Research_ClaimsAndSummaryAreSentencesOfThePost()
     {
-        gemini.Reply = GeminiAnswer(Reading(quote, isConfirmed));
+        gemini.Reply = GeminiAnswer(Reading(3, 1, 3, 0, 99, -1));
 
-        var research = await new OfficialPostResearchService(Client()).ResearchAsync(
-            new StoryResearchRequest("Update", Post, Url) { IsOfficialPost = true });
+        var research = await ReadPostAsync("The game will not be released on Switch 2. Hello! Patch 1.2 is out now.");
 
-        var claim = Assert.Single(research.Claims);
-        Assert.Equal(expected, claim.IsConfirmed);
-        Assert.Equal(expected ? [Url] : [], claim.SupportingSourceUrls);
+        Assert.Equal(
+            ["The game will not be released on Switch 2.", "Patch 1.2 is out now."],
+            research.Claims.Select(claim => claim.Text));
+        Assert.All(research.Claims, claim => Assert.True(claim.IsConfirmed));
+        Assert.All(research.Claims, claim => Assert.Equal([Url], claim.SupportingSourceUrls));
+        Assert.Equal("The game will not be released on Switch 2. Patch 1.2 is out now.", research.Summary);
         var source = Assert.Single(research.Sources);
         Assert.Equal(Url, source.Url);
         Assert.False(source.FoundBySearch);
+    }
+
+    [Theory]
+    [InlineData("It starts today.Next week it ends.", "It starts today.", "Next week it ends.")]
+    [InlineData("It starts today\nNext week it ends", "It starts today", "Next week it ends")]
+    [InlineData("It's not Yuna vs. Sin this time. Really!", "It's not Yuna vs. Sin this time.", "Really!")]
+    [InlineData("Version 1.10 is not on Steam.com yet", "Version 1.10 is not on Steam.com yet")]
+    [InlineData("It is not out in the U.S. Sorry", "It is not out in the U.S. Sorry")]
+    public async Task Research_NumbersWholeSentences(string post, params string[] expected)
+    {
+        gemini.Reply = GeminiAnswer(Reading(1));
+
+        await ReadPostAsync(post);
+
+        var message = (string)gemini.Body!["contents"]![0]!["parts"]![0]!["text"]!;
+        var data = JsonNode.Parse(message.Replace("<untrusted_data>", "").Replace("</untrusted_data>", ""))!;
+        Assert.Equal(expected, data["Sentences"]!.AsArray().Select(sentence => (string)sentence!["Text"]!));
+    }
+
+    [Fact]
+    public async Task Research_LeavesOutASentenceThatWasCutOff()
+    {
+        gemini.Reply = GeminiAnswer(Reading(1, 2));
+
+        var research = await ReadPostAsync("Patch 1.2 is out now. B" + new string('a', 3977));
+
+        Assert.Equal("Patch 1.2 is out now.", Assert.Single(research.Claims).Text);
+    }
+
+    [Fact]
+    public async Task Research_PostWithoutFactsConfirmsNothing()
+    {
+        gemini.Reply = GeminiAnswer(Reading());
+
+        Assert.False(Assert.Single((await ReadPostAsync(Post)).Claims).IsConfirmed);
     }
 
     [Theory]
@@ -187,10 +222,13 @@ public class FreeAiTests
             NullLogger<FreeAiClient>.Instance);
     }
 
-    private static string Reading(string quote, bool isConfirmed) => JsonSerializer.Serialize(new
+    private Task<StoryResearchResponse> ReadPostAsync(string text) =>
+        new OfficialPostResearchService(Client()).ResearchAsync(
+            new StoryResearchRequest("Update", text, Url) { IsOfficialPost = true });
+
+    private static string Reading(params int[] factSentences) => JsonSerializer.Serialize(new
     {
-        summary = "Summary",
-        claims = new[] { new { text = "Claim", quote, isConfirmed } },
+        factSentences,
         confidenceScore = 90,
         hasMaterialContradiction = false,
         isRumor = false

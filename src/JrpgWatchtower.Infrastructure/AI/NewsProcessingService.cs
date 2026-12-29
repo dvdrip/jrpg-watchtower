@@ -30,6 +30,7 @@ public sealed class NewsProcessingService(
 
     // Only failures with this prefix count towards the limit.
     private const string UnansweredPrefix = "The AI did not answer for this story: ";
+    private const string OldUnansweredPrefix = "OpenAI did not answer for this story: ";
 
     private enum Outcome
     {
@@ -140,7 +141,13 @@ public sealed class NewsProcessingService(
         var stories = await pending
             .Where(item => item.ProcessingStatus != ProcessingStatus.Discovered ||
                            (item.PublishedAt ?? item.DiscoveredAt) >= oldest)
-            .Select(item => new { item.Id, item.Title, item.ProcessingStatus, item.Sources })
+            .Select(item => new
+            {
+                item.Id,
+                item.Title,
+                item.Sources,
+                IsResearched = dbContext.ResearchReports.Any(report => report.NewsItemId == item.Id)
+            })
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         var matcher = new WatchlistMatcher(
@@ -149,7 +156,7 @@ public sealed class NewsProcessingService(
                 entry.ExcludedTopics.Select(topic => topic.Topic).ToArray())),
             newsSources.ToDictionary(source => source.Id, source => source.Name));
         return stories
-            .Where(story => story.ProcessingStatus != ProcessingStatus.Discovered ||
+            .Where(story => story.IsResearched ||
                             (IsOfficialPost(story.Sources, newsSources) &&
                              matcher.IsMatch(story.Title, story.Sources.Select(source => source.NewsSourceId))))
             .Select(story => story.Id)
@@ -184,7 +191,8 @@ public sealed class NewsProcessingService(
         var attempts = 1 + await dbContext.ProcessingJobs.CountAsync(
             previous => previous.NewsItemId == itemId &&
                         previous.Status == ProcessingJobStatus.Failed &&
-                        previous.ErrorMessage!.StartsWith(UnansweredPrefix),
+                        (previous.ErrorMessage!.StartsWith(UnansweredPrefix) ||
+                         previous.ErrorMessage.StartsWith(OldUnansweredPrefix)),
             cancellationToken);
 
         job.ErrorMessage = Truncate(UnansweredPrefix + job.ErrorMessage);
