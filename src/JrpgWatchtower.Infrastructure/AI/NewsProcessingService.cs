@@ -22,6 +22,19 @@ public sealed class NewsProcessingService(
     IOptions<OpenAiOptions> openAiOptions,
     ILogger<NewsProcessingService> logger) : INewsProcessingService
 {
+    public const int MaxInterruptions = 3;
+
+    // Runs never overlap, so anything past Discovered was left behind by an interrupted run.
+    private static readonly ProcessingStatus[] UnfinishedStatuses =
+    [
+        ProcessingStatus.Discovered,
+        ProcessingStatus.Classified,
+        ProcessingStatus.Researching,
+        ProcessingStatus.ResearchComplete,
+        ProcessingStatus.EditorialEvaluation,
+        ProcessingStatus.ReadyToWrite
+    ];
+
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(openAiOptions.Value.ApiKey) &&
@@ -31,10 +44,10 @@ public sealed class NewsProcessingService(
             return;
         }
 
-        var pendingItems = await dbContext.NewsItems
-            .Include(item => item.Sources)
-            .Where(item => item.ProcessingStatus == ProcessingStatus.Discovered)
+        var pendingItemIds = await dbContext.NewsItems
+            .Where(item => UnfinishedStatuses.Contains(item.ProcessingStatus))
             .OrderBy(item => item.DiscoveredAt)
+            .Select(item => item.Id)
             .Take(20)
             .ToListAsync(cancellationToken);
 
@@ -51,19 +64,28 @@ public sealed class NewsProcessingService(
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        foreach (var item in pendingItems)
+        foreach (var itemId in pendingItemIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ProcessItemAsync(item, watchlistEntries, newsSources, cancellationToken);
+            dbContext.ChangeTracker.Clear();
+            await ProcessItemAsync(itemId, watchlistEntries, newsSources, cancellationToken);
         }
     }
 
     private async Task ProcessItemAsync(
-        NewsItem item,
+        Guid itemId,
         IReadOnlyCollection<WatchlistEntry> watchlistEntries,
         IReadOnlyCollection<NewsSource> newsSources,
         CancellationToken cancellationToken)
     {
+        var item = await dbContext.NewsItems
+            .Include(newsItem => newsItem.Sources)
+            .SingleAsync(newsItem => newsItem.Id == itemId, cancellationToken);
+        if (!await RecoverInterruptedJobsAsync(item, cancellationToken))
+        {
+            return;
+        }
+
         var job = new ProcessingJob
         {
             NewsItemId = item.Id,
@@ -73,113 +95,225 @@ public sealed class NewsProcessingService(
         };
         dbContext.ProcessingJobs.Add(job);
 
+        // Saved first so a crash leaves a Running job behind to count.
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         try
         {
-            var candidates = watchlistEntries.Select(entry => new WatchlistCandidateDto(
-                entry.Id,
-                entry.Game?.Title ?? entry.Franchise?.Name ?? string.Empty,
-                entry.Aliases.Select(alias => alias.Alias).ToArray(),
-                entry.ExcludedTopics.Select(topic => topic.Topic).ToArray())).ToArray();
-
-            var classificationRequest = new StoryClassificationRequest(item.Title, item.Description, candidates);
-            var classification = await classificationService.ClassifyAsync(classificationRequest, cancellationToken);
-            item.Category = classification.Category;
-            item.RelevanceScore = classification.RelevanceScore;
-            item.ProcessingStatus = ProcessingStatus.Classified;
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            if (classification.MatchedWatchlistEntryId is null || !classification.WorthResearch)
-            {
-                item.ProcessingStatus = ProcessingStatus.Ignored;
-                Complete(job);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                return;
-            }
-
-            item.ProcessingStatus = ProcessingStatus.Researching;
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            var research = await researchService.ResearchAsync(
-                new StoryResearchRequest(item.Title, item.Description, item.OriginalUrl),
-                cancellationToken);
-            var trustedSources = BuildTrustedSources(research, item, newsSources);
-            var verification = VerificationPolicy.Evaluate(research, trustedSources);
-            item.VerificationStatus = verification.Status;
-            item.ProcessingStatus = ProcessingStatus.ResearchComplete;
-            dbContext.ResearchReports.Add(new ResearchReport
-            {
-                NewsItemId = item.Id,
-                Summary = research.Summary,
-                ClaimsJson = JsonSerializer.Serialize(research.Claims),
-                SupportingSourcesJson = JsonSerializer.Serialize(research.Sources),
-                ConfidenceScore = research.ConfidenceScore,
-                VerificationStatus = verification.Status,
-                ResearchCompletedAt = DateTimeOffset.UtcNow
-            });
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            if (verification.Status != VerificationStatus.Verified)
-            {
-                item.ProcessingStatus = ProcessingStatus.Ignored;
-                Complete(job);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                return;
-            }
-
-            item.ProcessingStatus = ProcessingStatus.EditorialEvaluation;
-            var editorial = await editorialService.EvaluateAsync(
-                new EditorialEvaluationRequest(item.RelevanceScore, research, false),
-                cancellationToken);
-            if (!ArticleGenerationGuard.IsEligible(
-                editorial,
-                editorialOptions.Value.MinimumRelevanceScore,
-                editorialOptions.Value.MinimumNewsworthinessScore,
-                item.RelevanceScore))
-            {
-                item.ProcessingStatus = ProcessingStatus.Ignored;
-                Complete(job);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                return;
-            }
-
-            item.ProcessingStatus = ProcessingStatus.ReadyToWrite;
-            var article = await articleWritingPipeline.GenerateAsync(
-                item.Title,
-                research,
-                trustedSources,
-                editorial,
-                item.RelevanceScore,
-                editorialOptions.Value.MinimumRelevanceScore,
-                editorialOptions.Value.MinimumNewsworthinessScore,
-                cancellationToken);
-            dbContext.Articles.Add(new Article
-            {
-                NewsItemId = item.Id,
-                Title = article.Title,
-                Subtitle = article.Subtitle,
-                BodyMarkdown = article.BodyMarkdown,
-                WritingModel = article.WritingModel,
-                GeneratedAt = DateTimeOffset.UtcNow,
-                Status = ArticleStatus.Draft
-            });
-            item.ProcessingStatus = ProcessingStatus.ArticleGenerated;
-            Complete(job);
+            await ProcessStagesAsync(item, watchlistEntries, newsSources, cancellationToken);
+            job.Status = ProcessingJobStatus.Succeeded;
+            job.CompletedAt = DateTimeOffset.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            await FinishUnsuccessfulJobAsync(item.Id, job.Id, ProcessingJobStatus.Cancelled, null);
             throw;
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "News processing failed for item {NewsItemId}", item.Id);
-            item.ProcessingStatus = ProcessingStatus.Failed;
-            job.Status = ProcessingJobStatus.Failed;
-            job.CompletedAt = DateTimeOffset.UtcNow;
-            job.ErrorMessage = exception.Message[..Math.Min(exception.Message.Length, 4000)];
-            await dbContext.SaveChangesAsync(CancellationToken.None);
+            await FinishUnsuccessfulJobAsync(
+                item.Id,
+                job.Id,
+                ProcessingJobStatus.Failed,
+                exception.Message[..Math.Min(exception.Message.Length, 4000)]);
         }
     }
+
+    // Returns false once the item has been interrupted too often and is marked as failed.
+    private async Task<bool> RecoverInterruptedJobsAsync(NewsItem item, CancellationToken cancellationToken)
+    {
+        const string interruptedMessage = "Processing was interrupted before it finished.";
+
+        var interruptedJobs = await dbContext.ProcessingJobs
+            .Where(job => job.NewsItemId == item.Id &&
+                          job.JobType == ProcessingJobType.Classification &&
+                          job.Status == ProcessingJobStatus.Running)
+            .ToListAsync(cancellationToken);
+        if (interruptedJobs.Count == 0)
+        {
+            return true;
+        }
+
+        var interruptions = interruptedJobs.Count + await dbContext.ProcessingJobs.CountAsync(
+            job => job.NewsItemId == item.Id &&
+                   job.Status == ProcessingJobStatus.Failed &&
+                   job.ErrorMessage == interruptedMessage,
+            cancellationToken);
+        foreach (var job in interruptedJobs)
+        {
+            job.Status = ProcessingJobStatus.Failed;
+            job.CompletedAt = DateTimeOffset.UtcNow;
+            job.ErrorMessage = interruptedMessage;
+        }
+
+        var canResume = interruptions < MaxInterruptions;
+        if (!canResume)
+        {
+            item.ProcessingStatus = ProcessingStatus.Failed;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        logger.LogWarning(
+            "News item {NewsItemId} was interrupted {Interruptions} time(s); {Action}",
+            item.Id,
+            interruptions,
+            canResume ? "resuming it" : "giving up");
+        return canResume;
+    }
+
+    private async Task FinishUnsuccessfulJobAsync(
+        Guid itemId,
+        Guid jobId,
+        ProcessingJobStatus status,
+        string? error)
+    {
+        // Entities that failed to save are still tracked and would fail this save too.
+        dbContext.ChangeTracker.Clear();
+
+        var job = await dbContext.ProcessingJobs.SingleAsync(item => item.Id == jobId, CancellationToken.None);
+        job.Status = status;
+        job.CompletedAt = DateTimeOffset.UtcNow;
+        job.ErrorMessage = error;
+        if (status == ProcessingJobStatus.Failed)
+        {
+            var item = await dbContext.NewsItems.SingleAsync(newsItem => newsItem.Id == itemId, CancellationToken.None);
+            item.ProcessingStatus = ProcessingStatus.Failed;
+        }
+
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private async Task ProcessStagesAsync(
+        NewsItem item,
+        IReadOnlyCollection<WatchlistEntry> watchlistEntries,
+        IReadOnlyCollection<NewsSource> newsSources,
+        CancellationToken cancellationToken)
+    {
+        // An interrupted run may already have saved the article or the report.
+        if (await dbContext.Articles.AnyAsync(article => article.NewsItemId == item.Id, cancellationToken))
+        {
+            item.ProcessingStatus = ProcessingStatus.ArticleGenerated;
+            return;
+        }
+
+        var report = await dbContext.ResearchReports
+            .AsNoTracking()
+            .SingleOrDefaultAsync(existing => existing.NewsItemId == item.Id, cancellationToken);
+        StoryResearchResponse? research;
+        if (report is not null)
+        {
+            research = ToResearchResponse(report);
+            item.VerificationStatus = report.VerificationStatus;
+        }
+        else
+        {
+            research = await ClassifyAndResearchAsync(item, watchlistEntries, newsSources, cancellationToken);
+        }
+
+        if (research is null || item.VerificationStatus != VerificationStatus.Verified)
+        {
+            item.ProcessingStatus = ProcessingStatus.Ignored;
+            return;
+        }
+
+        item.ProcessingStatus = ProcessingStatus.EditorialEvaluation;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var editorial = await editorialService.EvaluateAsync(
+            new EditorialEvaluationRequest(item.RelevanceScore, research, false),
+            cancellationToken);
+        if (!ArticleGenerationGuard.IsEligible(
+            editorial,
+            editorialOptions.Value.MinimumRelevanceScore,
+            editorialOptions.Value.MinimumNewsworthinessScore,
+            item.RelevanceScore))
+        {
+            item.ProcessingStatus = ProcessingStatus.Ignored;
+            return;
+        }
+
+        item.ProcessingStatus = ProcessingStatus.ReadyToWrite;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var article = await articleWritingPipeline.GenerateAsync(
+            item.Title,
+            research,
+            BuildTrustedSources(research, item, newsSources),
+            editorial,
+            item.RelevanceScore,
+            editorialOptions.Value.MinimumRelevanceScore,
+            editorialOptions.Value.MinimumNewsworthinessScore,
+            cancellationToken);
+        dbContext.Articles.Add(new Article
+        {
+            NewsItemId = item.Id,
+            Title = article.Title,
+            Subtitle = article.Subtitle,
+            BodyMarkdown = article.BodyMarkdown,
+            WritingModel = article.WritingModel,
+            GeneratedAt = DateTimeOffset.UtcNow,
+            Status = ArticleStatus.Draft
+        });
+        item.ProcessingStatus = ProcessingStatus.ArticleGenerated;
+    }
+
+    // Returns null when the story does not merit research.
+    private async Task<StoryResearchResponse?> ClassifyAndResearchAsync(
+        NewsItem item,
+        IReadOnlyCollection<WatchlistEntry> watchlistEntries,
+        IReadOnlyCollection<NewsSource> newsSources,
+        CancellationToken cancellationToken)
+    {
+        var candidates = watchlistEntries.Select(entry => new WatchlistCandidateDto(
+            entry.Id,
+            entry.Game?.Title ?? entry.Franchise?.Name ?? string.Empty,
+            entry.Aliases.Select(alias => alias.Alias).ToArray(),
+            entry.ExcludedTopics.Select(topic => topic.Topic).ToArray())).ToArray();
+
+        var classification = await classificationService.ClassifyAsync(
+            new StoryClassificationRequest(item.Title, item.Description, candidates),
+            cancellationToken);
+        item.Category = classification.Category;
+        item.RelevanceScore = classification.RelevanceScore;
+        if (classification.MatchedWatchlistEntryId is null || !classification.WorthResearch)
+        {
+            return null;
+        }
+
+        item.ProcessingStatus = ProcessingStatus.Researching;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var research = await researchService.ResearchAsync(
+            new StoryResearchRequest(item.Title, item.Description, item.OriginalUrl),
+            cancellationToken);
+        var verification = VerificationPolicy.Evaluate(
+            research,
+            BuildTrustedSources(research, item, newsSources));
+        item.VerificationStatus = verification.Status;
+        item.ProcessingStatus = ProcessingStatus.ResearchComplete;
+        dbContext.ResearchReports.Add(new ResearchReport
+        {
+            NewsItemId = item.Id,
+            Summary = research.Summary[..Math.Min(research.Summary.Length, 8000)],
+            ClaimsJson = JsonSerializer.Serialize(research.Claims),
+            SupportingSourcesJson = JsonSerializer.Serialize(research.Sources),
+            ConfidenceScore = research.ConfidenceScore,
+            VerificationStatus = verification.Status,
+            ResearchCompletedAt = DateTimeOffset.UtcNow
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return research;
+    }
+
+    // The flags aren't stored; a verified report can't have had either of them set.
+    private static StoryResearchResponse ToResearchResponse(ResearchReport report) => new(
+        report.Summary,
+        JsonSerializer.Deserialize<ResearchClaimDto[]>(report.ClaimsJson) ?? [],
+        JsonSerializer.Deserialize<ResearchSourceDto[]>(report.SupportingSourcesJson) ?? [],
+        report.ConfidenceScore,
+        HasMaterialContradiction: false,
+        IsRumor: false);
 
     private IReadOnlyCollection<TrustedSourceDto> BuildTrustedSources(
         StoryResearchResponse research,
@@ -205,11 +339,5 @@ public sealed class NewsProcessingService(
                     configuredSource?.ReliabilityLevel == ReliabilityLevel.Official,
                 matchingItemSource?.IsIndependentConfirmation == true);
         }).ToArray();
-    }
-
-    private static void Complete(ProcessingJob job)
-    {
-        job.Status = ProcessingJobStatus.Succeeded;
-        job.CompletedAt = DateTimeOffset.UtcNow;
     }
 }
