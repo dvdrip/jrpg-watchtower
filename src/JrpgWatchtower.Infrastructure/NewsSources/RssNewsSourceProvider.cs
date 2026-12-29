@@ -57,12 +57,6 @@ public sealed class RssNewsSourceProvider(
 
                 var items = feed.Items.Select(item =>
                 {
-                    // An Atom link without a rel means the same as "alternate".
-                    var sourceUrl = item.Links
-                        .FirstOrDefault(link => link.RelationshipType is null or "" or "alternate")
-                        ?.Uri.ToString()
-                        ?? item.Id;
-
                     // Atom feeds can have the text in the content instead of the summary.
                     var description = string.IsNullOrWhiteSpace(item.Summary?.Text)
                         ? (item.Content as TextSyndicationContent)?.Text
@@ -71,7 +65,7 @@ public sealed class RssNewsSourceProvider(
                     return new DiscoveredNewsDto(
                         item.Title?.Text?.Trim() ?? NewsMetadataNormalizer.UntitledTitle,
                         description is null ? null : HtmlToText(description),
-                        sourceUrl,
+                        ReadLink(item, response.RequestMessage?.RequestUri ?? feedUri),
                         ReadPublishDate(item));
                 }).Where(item => !string.IsNullOrWhiteSpace(item.SourceUrl))
                     .ToArray();
@@ -119,6 +113,16 @@ public sealed class RssNewsSourceProvider(
 
         result.Position = 0;
         return result;
+    }
+
+    private static string ReadLink(SyndicationItem item, Uri feedUri)
+    {
+        // An Atom link without a rel means the same as "alternate", and it may be relative.
+        var link = item.Links.FirstOrDefault(link =>
+            link.Uri is not null && link.RelationshipType is (null or "" or "alternate"));
+        return link is null
+            ? item.Id
+            : (link.GetAbsoluteUri() ?? new Uri(feedUri, link.Uri)).ToString();
     }
 
     private static DateTimeOffset? ReadPublishDate(SyndicationItem item)
