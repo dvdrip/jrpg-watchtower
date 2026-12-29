@@ -24,7 +24,7 @@ public static class DependencyInjection
         services.AddHttpClient("NewsFeeds", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("JRPG-Watchtower/1.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Tavern-Board/1.0");
         }).ConfigurePrimaryHttpMessageHandler(provider =>
             FeedHttpHandler.Create(provider.GetRequiredService<IFeedAddressPolicy>()));
         services.AddSingleton<IFeedAddressPolicy, PublicAddressPolicy>();

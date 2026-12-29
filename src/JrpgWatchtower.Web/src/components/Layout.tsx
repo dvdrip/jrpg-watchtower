@@ -13,12 +13,12 @@ const NAV = [
   { to: '/jobs', label: 'Jobs' },
 ];
 
-function TowerMark() {
+function BoardMark() {
   return (
-    <svg className="tower-mark" viewBox="0 0 64 40" aria-hidden="true">
-      <path className="beam" d="M16 12 64 0v26z" />
-      <path className="tower" d="M8 8h16l-3-6H11zM10 10h12v7H10zM6 18h20v3H6zM10 23h12l3 17H7z" />
-      <path className="lamp" d="M13 11.5h6v4h-6z" />
+    <svg className="board-mark" viewBox="0 0 48 40" aria-hidden="true">
+      <path className="frame" d="M24 0 46 8v3H2V8zM6 11h3v29H6zM39 11h3v29h-3zM4 13h40v20H4z" />
+      <path className="note" d="M8 16h9v11H8zM31 16h9v8h-9z" />
+      <path className="quest" d="M19.5 16h9v14h-9z" />
     </svg>
   );
 }
@@ -44,9 +44,9 @@ export function Layout() {
       </a>
       <header className="rail">
         <div className="brand">
-          <TowerMark />
+          <BoardMark />
           <span>
-            JRPG <b>Watchtower</b>
+            Tavern <b>Board</b>
           </span>
         </div>
         <button

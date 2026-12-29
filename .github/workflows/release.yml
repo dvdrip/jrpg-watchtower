@@ -53,7 +53,7 @@ jobs:
       - run: |
           mkdir packages
           cd out
-          for part in *; do (cd "$part" && zip -qr "../../packages/jrpg-watchtower-$part.zip" .); done
+          for part in *; do (cd "$part" && zip -qr "../../packages/tavern-board-$part.zip" .); done
       - uses: actions/upload-artifact@v7
         with:
           name: packages

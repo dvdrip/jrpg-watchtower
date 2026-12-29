@@ -125,7 +125,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   } catch (error) {
     throw new ApiError('invalid', 'Unexpected answer from the API', {
       status: response.status,
-      detail: 'The response was not JSON. Check that /api points to the Watchtower API.',
+      detail: 'The response was not JSON. Check that /api points to the Tavern Board API.',
       cause: error,
     });
   }

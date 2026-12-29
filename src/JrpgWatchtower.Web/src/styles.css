@@ -183,23 +183,22 @@ html {
   font-weight: 600;
 }
 
-.tower-mark {
+.board-mark {
   display: block;
-  width: 5.5rem;
+  width: 4rem;
   margin-bottom: 0.75rem;
 }
 
-.tower-mark .tower {
-  fill: var(--rail-text);
+.board-mark .frame {
+  fill: var(--rail-muted);
 }
 
-.tower-mark .lamp {
-  fill: var(--lamp);
+.board-mark .note {
+  fill: var(--rail);
 }
 
-.tower-mark .beam {
+.board-mark .quest {
   fill: var(--lamp);
-  opacity: 0.28;
 }
 
 .rail ul {
@@ -883,7 +882,7 @@ dialog form > p {
     padding: 0;
   }
 
-  .tower-mark {
+  .board-mark {
     width: 3rem;
     margin: 0;
   }
