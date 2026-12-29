@@ -62,3 +62,9 @@ The worker and API use the OpenAI Responses API for structured outputs; research
 The AI services validate all responses. Verification is decided in application code using source reliability metadata from the configured source registry; model-reported reliability is not trusted. Article generation is blocked unless every confirmed claim has an official primary citation or two independent reputable confirmations, and editorial thresholds pass.
 
 Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthinessScore` (both 0-100; defaults 70 and 65) to tune article eligibility. The worker classifies discovered stories, researches eligible matches, records verification reports, and creates drafts only after verification and editorial evaluation both pass.
+
+## Substack publishing
+
+The worker checks for approved or draft verified articles every 15 minutes. Configure `Substack:NewPostUrl` with the authenticated Substack post editor URL. Set `Substack:Headless=false` to allow the first browser session to complete login; the persistent profile is stored under the local application data directory by default.
+
+Publishing is blocked for non-verified articles. A successful post records its URL and article status, while failures retain a bounded error and return the article to approved status for retry.

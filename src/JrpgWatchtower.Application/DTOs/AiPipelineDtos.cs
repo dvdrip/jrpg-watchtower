@@ -79,6 +79,16 @@ public sealed record ArticleWritingResponse(
     string BodyMarkdown,
     string WritingModel);
 
+public sealed record PublishingRequest(
+    Guid ArticleId,
+    string Title,
+    string? Subtitle,
+    string BodyMarkdown);
+
+public sealed record PublishingResult(
+    string? ExternalUrl,
+    string? ExternalPostId);
+
 public sealed record VerificationDecision(
     VerificationStatus Status,
     string Explanation);
