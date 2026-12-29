@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\JrpgWatchtower.Infrastructure\JrpgWatchtower.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\JrpgWatchtower.Worker\JrpgWatchtower.Worker.csproj" />
     <ProjectReference Include="..\..\src\JrpgWatchtower.Api\JrpgWatchtower.Api.csproj" />
   </ItemGroup>
 
