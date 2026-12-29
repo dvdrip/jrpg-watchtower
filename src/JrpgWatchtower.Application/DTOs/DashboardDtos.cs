@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using JrpgWatchtower.Application.Services;
 using JrpgWatchtower.Core.Enums;
 
 namespace JrpgWatchtower.Application.DTOs;
@@ -111,6 +113,8 @@ public sealed record NewsQuery : PagedQuery
 {
     public ProcessingStatus? ProcessingStatus { get; init; }
     public VerificationStatus? VerificationStatus { get; init; }
+
+    [StringLength(RequestRules.MaxSearchLength)]
     public string? Search { get; init; }
 }
 

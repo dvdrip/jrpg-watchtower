@@ -81,6 +81,30 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     public async Task List_RejectsInvalidQueries(string query) =>
         await AssertInvalidAsync(await Client.GetAsync($"{Url}?{query}"));
 
+    [Theory]
+    [InlineData('%')]
+    [InlineData('[')]
+    [InlineData('_')]
+    [InlineData('\\')]
+    [InlineData('a')]
+    public async Task List_SearchesUpToFiveHundredCharacters(char character)
+    {
+        var title = new string(character, 500);
+        await Fixture.SeedAsync(News(title), News("Other"));
+
+        var page = await GetAsync($"{Url}?search={Uri.EscapeDataString(title)}");
+
+        Assert.Equal([title], Strings(page.GetProperty("items"), "title"));
+    }
+
+    [Theory]
+    [InlineData('a', 501)]
+    [InlineData('a', 3999)]
+    [InlineData('%', 2001)]
+    public async Task List_RejectsLongerSearches(char character, int length) =>
+        await AssertInvalidAsync(
+            await Client.GetAsync($"{Url}?search={Uri.EscapeDataString(new string(character, length))}"));
+
     [Fact]
     public async Task List_ReturnsDistinctSourceNames()
     {
