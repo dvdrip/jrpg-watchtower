@@ -5,6 +5,7 @@ using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Application.Services;
 using JrpgWatchtower.Core.Entities;
 using JrpgWatchtower.Core.Enums;
+using JrpgWatchtower.Infrastructure.Dashboard;
 using JrpgWatchtower.Infrastructure.NewsSources;
 using JrpgWatchtower.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -20,14 +21,15 @@ public sealed class NewsProcessingService(
     IEditorialEvaluationService editorialService,
     ArticleWritingPipeline articleWritingPipeline,
     IOptions<EditorialThresholdOptions> editorialOptions,
-    IOptions<OpenAiOptions> openAiOptions,
+    AiSetup aiSetup,
     ILogger<NewsProcessingService> logger) : INewsProcessingService
 {
     public const int MaxInterruptions = 3;
     public const int MaxUnansweredAttempts = 5;
+    public const int MaxFreeStoryAgeDays = 14;
 
     // Only failures with this prefix count towards the limit.
-    private const string UnansweredPrefix = "OpenAI did not answer for this story: ";
+    private const string UnansweredPrefix = "The AI did not answer for this story: ";
 
     private enum Outcome
     {
@@ -50,23 +52,13 @@ public sealed class NewsProcessingService(
 
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(openAiOptions.Value.ApiKey) &&
-            string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENAI_API_KEY")))
+        if (!aiSetup.IsConfigured)
         {
-            logger.LogWarning("News processing is waiting for OpenAI configuration; discovered stories remain queued.");
+            logger.LogWarning(
+                "News processing is waiting for an AI: set Gemini:ApiKey, LocalAi:Model or OpenAI:ApiKey. " +
+                "Discovered stories remain queued.");
             return;
         }
-
-        var pendingItemIds = await dbContext.NewsItems
-            .Where(item => UnfinishedStatuses.Contains(item.ProcessingStatus))
-            // Stories that were tried before go last, so they can't hold up the others.
-            .OrderBy(item => dbContext.ProcessingJobs
-                .Where(job => job.NewsItemId == item.Id)
-                .Max(job => job.StartedAt))
-            .ThenBy(item => item.DiscoveredAt)
-            .Select(item => item.Id)
-            .Take(20)
-            .ToListAsync(cancellationToken);
 
         var watchlistEntries = await dbContext.WatchlistEntries
             .Where(entry => entry.IsActive)
@@ -80,6 +72,7 @@ public sealed class NewsProcessingService(
             .Where(source => source.IsActive)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+        var pendingItemIds = await GetPendingItemIdsAsync(watchlistEntries, newsSources, cancellationToken);
 
         var unanswered = new List<(Guid ItemId, Outcome Outcome)>();
         var consecutiveFailures = 0;
@@ -122,6 +115,63 @@ public sealed class NewsProcessingService(
             }
         }
     }
+
+    private async Task<List<Guid>> GetPendingItemIdsAsync(
+        IReadOnlyCollection<WatchlistEntry> watchlistEntries,
+        IReadOnlyCollection<NewsSource> newsSources,
+        CancellationToken cancellationToken)
+    {
+        const int maxItems = 20;
+        var pending = dbContext.NewsItems
+            .Where(item => UnfinishedStatuses.Contains(item.ProcessingStatus))
+            // Stories that were tried before go last, so they can't hold up the others.
+            .OrderBy(item => dbContext.ProcessingJobs
+                .Where(job => job.NewsItemId == item.Id)
+                .Max(job => job.StartedAt))
+            .ThenBy(item => item.DiscoveredAt);
+        if (!aiSetup.IsFree)
+        {
+            return await pending.Select(item => item.Id).Take(maxItems).ToListAsync(cancellationToken);
+        }
+
+        // The free limits are small, so only stories that can become an article go to the AI.
+        // The others stay queued, in case the watchlist or the sources change.
+        var oldest = DateTimeOffset.UtcNow.AddDays(-MaxFreeStoryAgeDays);
+        var stories = await pending
+            .Where(item => item.ProcessingStatus != ProcessingStatus.Discovered ||
+                           (item.PublishedAt ?? item.DiscoveredAt) >= oldest)
+            .Select(item => new { item.Id, item.Title, item.ProcessingStatus, item.Sources })
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var matcher = new WatchlistMatcher(
+            watchlistEntries.Select(entry => new WatchlistTerms(
+                [GetName(entry), .. entry.Aliases.Select(alias => alias.Alias)],
+                entry.ExcludedTopics.Select(topic => topic.Topic).ToArray())),
+            newsSources.ToDictionary(source => source.Id, source => source.Name));
+        return stories
+            .Where(story => story.ProcessingStatus != ProcessingStatus.Discovered ||
+                            (IsOfficialPost(story.Sources, newsSources) &&
+                             matcher.IsMatch(story.Title, story.Sources.Select(source => source.NewsSourceId))))
+            .Select(story => story.Id)
+            .Take(maxItems)
+            .ToList();
+    }
+
+    // It is not recorded which source the stored text came from, so all of them must be official.
+    private static bool IsOfficialPost(
+        IEnumerable<NewsItemSource> itemSources,
+        IReadOnlyCollection<NewsSource> newsSources)
+    {
+        var sources = itemSources.ToArray();
+        return sources.Length > 0 && sources.All(itemSource =>
+            itemSource.IsPrimarySource &&
+            newsSources.Any(source =>
+                source.Id == itemSource.NewsSourceId &&
+                source.ReliabilityLevel == ReliabilityLevel.Official));
+    }
+
+    private static string GetName(WatchlistEntry entry) =>
+        entry.Game?.Title ?? entry.Franchise?.Name ?? string.Empty;
 
     private async Task CountUnansweredAttemptAsync(Guid itemId, CancellationToken cancellationToken)
     {
@@ -206,7 +256,7 @@ public sealed class NewsProcessingService(
         {
             logger.LogError(
                 exception,
-                "OpenAI did not process item {NewsItemId} ({Failure}); it stays queued",
+                "The AI did not process item {NewsItemId} ({Failure}); it stays queued",
                 item.Id,
                 failure);
             await FinishUnsuccessfulJobAsync(
@@ -396,7 +446,7 @@ public sealed class NewsProcessingService(
     {
         var candidates = watchlistEntries.Select(entry => new WatchlistCandidateDto(
             entry.Id,
-            entry.Game?.Title ?? entry.Franchise?.Name ?? string.Empty,
+            GetName(entry),
             entry.Aliases.Select(alias => alias.Alias).ToArray(),
             entry.ExcludedTopics.Select(topic => topic.Topic).ToArray())).ToArray();
 
@@ -419,7 +469,11 @@ public sealed class NewsProcessingService(
             .Order(StringComparer.Ordinal)
             .FirstOrDefault();
         var research = await researchService.ResearchAsync(
-            new StoryResearchRequest(item.Title, item.Description, primaryUrl ?? item.OriginalUrl),
+            new StoryResearchRequest(item.Title, item.Description, primaryUrl ?? item.OriginalUrl)
+            {
+                IsOfficialPost = IsOfficialPost(item.Sources, newsSources),
+                PublishedAt = item.PublishedAt
+            },
             cancellationToken);
         var verification = VerificationPolicy.Evaluate(
             research,

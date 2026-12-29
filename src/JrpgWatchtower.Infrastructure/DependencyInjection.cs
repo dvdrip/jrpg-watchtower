@@ -9,6 +9,7 @@ using JrpgWatchtower.Infrastructure.Publishing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace JrpgWatchtower.Infrastructure;
 
@@ -36,6 +37,14 @@ public static class DependencyInjection
             {
                 options.ApiKey ??= Environment.GetEnvironmentVariable("OPENAI_API_KEY");
             });
+        services.AddOptions<GeminiOptions>()
+            .Bind(configuration.GetSection(GeminiOptions.SectionName))
+            .PostConfigure(options =>
+            {
+                options.ApiKey ??= Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            });
+        services.AddOptions<LocalAiOptions>()
+            .Bind(configuration.GetSection(LocalAiOptions.SectionName));
         services.AddOptions<EditorialThresholdOptions>()
             .Bind(configuration.GetSection(EditorialThresholdOptions.SectionName))
             .Validate(options =>
@@ -47,10 +56,30 @@ public static class DependencyInjection
             client.BaseAddress = new Uri("https://api.openai.com/v1/");
             client.Timeout = TimeSpan.FromMinutes(2);
         });
-        services.AddScoped<IStoryClassificationService, OpenAiStoryClassificationService>();
-        services.AddScoped<IStoryResearchService, OpenAiStoryResearchService>();
-        services.AddScoped<IEditorialEvaluationService, OpenAiEditorialEvaluationService>();
-        services.AddScoped<IArticleWritingService, OpenAiArticleWritingService>();
+        services.AddHttpClient<GeminiClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+            client.Timeout = TimeSpan.FromMinutes(2);
+        });
+        services.AddHttpClient<OllamaClient>((provider, client) =>
+        {
+            client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<LocalAiOptions>>().Value.BaseUrl);
+            // A model on this PC can be slow, and the first call has to load it.
+            client.Timeout = TimeSpan.FromMinutes(10);
+        });
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<GeminiPause>();
+        services.AddSingleton<AiSetup>();
+        services.AddScoped<FreeAiClient>();
+        services.AddScoped<IStructuredAiClient>(provider => provider.GetRequiredService<AiSetup>().IsFree
+            ? provider.GetRequiredService<FreeAiClient>()
+            : provider.GetRequiredService<OpenAiResponsesClient>());
+        services.AddScoped<IStoryClassificationService, AiStoryClassificationService>();
+        services.AddScoped<IStoryResearchService>(provider => provider.GetRequiredService<AiSetup>().IsFree
+            ? new OfficialPostResearchService(provider.GetRequiredService<IStructuredAiClient>())
+            : new OpenAiStoryResearchService(provider.GetRequiredService<OpenAiResponsesClient>()));
+        services.AddScoped<IEditorialEvaluationService, AiEditorialEvaluationService>();
+        services.AddScoped<IArticleWritingService, AiArticleWritingService>();
         services.AddScoped<ArticleWritingPipeline>();
         services.AddScoped<INewsProcessingService, NewsProcessingService>();
         services.AddOptions<SubstackPublishingOptions>()
