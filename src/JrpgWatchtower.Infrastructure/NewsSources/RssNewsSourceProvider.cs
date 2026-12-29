@@ -57,8 +57,9 @@ public sealed class RssNewsSourceProvider(
 
                 var items = feed.Items.Select(item =>
                 {
+                    // An Atom link without a rel means the same as "alternate".
                     var sourceUrl = item.Links
-                        .FirstOrDefault(link => link.RelationshipType == "alternate")
+                        .FirstOrDefault(link => link.RelationshipType is null or "" or "alternate")
                         ?.Uri.ToString()
                         ?? item.Id;
 

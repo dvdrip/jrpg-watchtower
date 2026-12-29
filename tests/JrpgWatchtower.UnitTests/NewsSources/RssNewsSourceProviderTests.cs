@@ -103,6 +103,25 @@ public class RssNewsSourceProviderTests
         Assert.Equal(expected, await RetrieveDescriptionAsync(feed));
     }
 
+    [Fact]
+    public async Task RetrieveAsync_UsesAtomLinkWithoutRel()
+    {
+        const string feed =
+            """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>t</title><id>f</id><updated>2026-12-01T10:00:00Z</updated>
+            <entry><title>News</title><id>tag:a.test,2026:1</id><updated>2026-12-01T10:00:00Z</updated>
+            <link rel="self" href="https://a.test/entry.xml"/><link href="https://a.test/news"/></entry></feed>
+            """;
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(feed)
+        });
+
+        var item = Assert.Single(await RetrieveAsync(handler, CancellationToken.None));
+
+        Assert.Equal("https://a.test/news", item.SourceUrl);
+    }
+
     private static async Task<string?> RetrieveDescriptionAsync(string feed)
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
