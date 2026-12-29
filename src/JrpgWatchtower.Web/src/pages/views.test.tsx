@@ -69,7 +69,8 @@ describe('Overview data', () => {
     });
     renderApp('/');
     const report = await screen.findByRole('region', { name: 'Needs attention' });
-    expect(within(report).getByText('1 publication failed')).toBeInTheDocument();
+    // The worker retries these itself until the article is marked Failed.
+    expect(within(report).queryByText(/publication/)).not.toBeInTheDocument();
     expect(within(report).getByText('Jobs failed in the last 24 hours')).toBeInTheDocument();
     expect(screen.getByText('Model timed out')).toBeInTheDocument();
   });
@@ -148,6 +149,18 @@ describe('Failed articles', () => {
     );
     expect(row?.closest('div')).toHaveTextContent(/^Failed0$/);
     expect(await screen.findByText('All clear')).toBeInTheDocument();
+  });
+
+  it('explain how to recover and show the whole error', async () => {
+    const lastError = `${'x'.repeat(300)} end of error`;
+    get('/articles/article-1', {
+      ...data.articleDetail,
+      status: 'Failed',
+      publications: [{ ...data.publication, lastError }],
+    });
+    renderApp('/articles/article-1');
+    expect(await screen.findByText(/Check Substack first/)).toHaveTextContent('set Articles.Status to 1');
+    expect(screen.getByText(lastError)).toBeVisible();
   });
 
   it('can be filtered', async () => {
@@ -275,6 +288,7 @@ describe('Articles', () => {
     get('/articles/article-1', data.articleDetail);
     renderApp('/articles/article-1');
     expect(await screen.findByText(/<img src=x onerror=/)).toBeInTheDocument();
+    expect(screen.queryByText(/Check Substack first/)).not.toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('a[href^="javascript"]')).toBeNull();
     const history = screen.getByRole('table', { name: 'Publication history' });

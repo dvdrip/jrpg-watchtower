@@ -8,7 +8,7 @@ import { Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
 import { Status } from '../components/StatusTag.tsx';
 import { Time } from '../components/Time.tsx';
-import { publicationColumns } from './publicationColumns.tsx';
+import { publicationColumnsWithFullErrors } from './publicationColumns.tsx';
 
 function Article({ article }: { article: ArticleDetail }) {
   return (
@@ -38,6 +38,15 @@ function Article({ article }: { article: ArticleDetail }) {
           </dd>
         </div>
       </dl>
+      {article.status === 'Failed' && (
+        <div className="notice notice-bad">
+          <p>
+            Check Substack first. If the post is not there, set <code>Articles.Status</code> to 1 in
+            the database to try again. If it is there, set it to 3. See “Substack publishing” in the
+            README.
+          </p>
+        </div>
+      )}
       <section aria-labelledby="publications-title">
         <h2 id="publications-title">Publication history</h2>
         {article.publications.length === 0 ? (
@@ -45,7 +54,7 @@ function Article({ article }: { article: ArticleDetail }) {
         ) : (
           <DataTable
             caption="Publication history"
-            columns={publicationColumns}
+            columns={publicationColumnsWithFullErrors}
             rows={article.publications}
             rowKey={(publication) => publication.id}
           />

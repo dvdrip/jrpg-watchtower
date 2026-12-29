@@ -105,6 +105,6 @@ Publishing is blocked for non-verified articles, and articles stay queued while 
 - A failure before the final publish click is retried, up to three attempts.
 - An interrupted attempt, or any failure after the final click, is never retried. The article gets status `Failed` and the reason is in `Publications.LastError`.
 
-To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`).
+To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`). If the post is there, set it to `3` (`Published`).
 
 The publish flow has not been tested against a live Substack account.

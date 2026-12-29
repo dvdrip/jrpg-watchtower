@@ -5,7 +5,7 @@ import { ExternalLink } from '../components/ExternalLink.tsx';
 import { Status } from '../components/StatusTag.tsx';
 import { Time } from '../components/Time.tsx';
 
-export const publicationColumns: Column<Publication>[] = [
+const columns = (fullErrors: boolean): Column<Publication>[] => [
   { header: 'Platform', className: 'col-wide', cell: (publication) => publication.platform },
   { header: 'Status', cell: (publication) => <Status value={publication.status} /> },
   { header: 'Published', cell: (publication) => <Time value={publication.publishedAt} /> },
@@ -21,6 +21,9 @@ export const publicationColumns: Column<Publication>[] = [
   {
     header: 'Last error',
     className: 'col-wide',
-    cell: (publication) => <ErrorText text={publication.lastError} />,
+    cell: (publication) => <ErrorText text={publication.lastError} full={fullErrors} />,
   },
 ];
+
+export const publicationColumns = columns(false);
+export const publicationColumnsWithFullErrors = columns(true);
