@@ -1,8 +1,8 @@
-# JRPG Watchtower Architecture
+# Tavern Board Architecture
 
 ## Runtime shape
 
-JRPG Watchtower is a modular monolith with a separate background worker.
+Tavern Board is a modular monolith with a separate background worker.
 
 - `JrpgWatchtower.Api` exposes HTTP endpoints and dashboard APIs.
 - `JrpgWatchtower.Worker` hosts Hangfire and executes background jobs independently of the dashboard.

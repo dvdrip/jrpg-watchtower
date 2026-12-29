@@ -11,7 +11,7 @@ function describe(error: Error): { title: string; detail: string } {
     return { title: 'Something went wrong', detail: 'Could not load this data.' };
   }
   if (error.kind === 'unreachable') {
-    return { title: 'API not reachable', detail: 'Check that the Watchtower API is running.' };
+    return { title: 'API not reachable', detail: 'Check that the Tavern Board API is running.' };
   }
   const validation = Object.values(error.errors).flat().join(' ');
   return { title: error.message, detail: [error.detail, validation].filter(Boolean).join(' ') };
