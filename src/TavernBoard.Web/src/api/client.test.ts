@@ -61,6 +61,13 @@ describe('request', () => {
     expect(await failure(request('/jobs'))).toMatchObject({ kind: 'http', message: 'Database down' });
   });
 
+  it('reports a 404 as unreachable unless the API sent it', async () => {
+    server.use(http.get('/api/jobs', () => new HttpResponse(null, { status: 404 })));
+    expect((await failure(request('/jobs'))).kind).toBe('unreachable');
+    server.use(http.get('/api/jobs', () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
+    expect(await failure(request('/jobs'))).toMatchObject({ kind: 'http', status: 404 });
+  });
+
   it('rejects a successful answer that is not JSON', async () => {
     server.use(http.get('/api/jobs', () => HttpResponse.html('<html></html>')));
     expect((await failure(request('/jobs'))).kind).toBe('invalid');
