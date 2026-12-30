@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using JrpgWatchtower.Core.Enums;
 
 namespace JrpgWatchtower.Application.DTOs;
@@ -7,6 +8,7 @@ public sealed record UpcomingGameDto(
     int SteamAppId,
     string Title,
     string Summary,
+    string? ImageUrl,
     DateOnly? ReleaseDate,
     ReleasePrecision ReleasePrecision,
     DateOnly? PreviousReleaseDate,
@@ -18,4 +20,11 @@ public sealed record UpcomingGameDto(
     string? PartyQuote,
     bool HasTownBuilding,
     string? TownBuildingQuote,
-    string Players);
+    string Players,
+    bool IsHidden);
+
+public sealed record HideUpcomingGameRequest
+{
+    [Required]
+    public bool? IsHidden { get; init; }
+}

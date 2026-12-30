@@ -203,6 +203,7 @@ export interface UpcomingGame {
   steamAppId: number;
   title: string;
   summary: string;
+  imageUrl: string | null;
   releaseDate: string | null;
   releasePrecision: ReleasePrecision;
   previousReleaseDate: string | null;
@@ -215,4 +216,5 @@ export interface UpcomingGame {
   hasTownBuilding: boolean;
   townBuildingQuote: string | null;
   players: string;
+  isHidden: boolean;
 }

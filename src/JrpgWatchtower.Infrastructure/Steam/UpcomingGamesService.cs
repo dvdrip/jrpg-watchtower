@@ -20,6 +20,7 @@ public sealed class UpcomingGamesService(
     // Steam shows its dates in this time zone.
     private static readonly TimeZoneInfo SteamTime = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
 
+    private const string ImageBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/";
     private const int MultiplayerCategory = 1;
     private const int DemoType = 1;
     private const int MusicType = 11;
@@ -42,6 +43,7 @@ public sealed class UpcomingGamesService(
                 game.SteamAppId,
                 game.Title,
                 game.Summary,
+                game.ImageUrl,
                 game.ReleaseDate,
                 game.ReleasePrecision,
                 game.PreviousReleaseDate,
@@ -53,8 +55,14 @@ public sealed class UpcomingGamesService(
                 game.PartyQuote,
                 game.HasTownBuilding,
                 game.TownBuildingQuote,
-                game.Players))
+                game.Players,
+                game.IsHidden))
             .ToListAsync(cancellationToken);
+
+    public async Task<bool> SetHiddenAsync(Guid id, bool isHidden, CancellationToken cancellationToken = default) =>
+        await dbContext.UpcomingGames
+            .Where(game => game.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(game => game.IsHidden, isHidden), cancellationToken) > 0;
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -135,6 +143,17 @@ public sealed class UpcomingGamesService(
         return string.Join(", ", names);
     }
 
+    private static string? ReadImageUrl(SteamAssets? assets)
+    {
+        if (string.IsNullOrEmpty(assets?.Header) || string.IsNullOrEmpty(assets.AssetUrlFormat))
+        {
+            return null;
+        }
+
+        var url = ImageBaseUrl + assets.AssetUrlFormat.Replace("${FILENAME}", assets.Header, StringComparison.Ordinal);
+        return url.Length <= UpcomingGameConfiguration.UrlLength ? url : null;
+    }
+
     private static void Update(
         UpcomingGame game,
         SteamStoreItem item,
@@ -154,6 +173,7 @@ public sealed class UpcomingGamesService(
         var facts = GameplayFacts.Read(tags, summary, item.FullDescriptionBbcode ?? string.Empty);
         game.Title = Shorten(item.Name!.Trim(), UpcomingGameConfiguration.TitleLength);
         game.Summary = Shorten(summary, UpcomingGameConfiguration.TextLength);
+        game.ImageUrl = ReadImageUrl(item.Assets);
         game.ReleaseDate = date;
         game.ReleasePrecision = precision;
         game.IsEarlyAccess = item.Release!.IsEarlyAccess;

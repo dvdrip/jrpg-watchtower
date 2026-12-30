@@ -49,6 +49,7 @@ public sealed class SteamStoreClient(HttpClient httpClient)
                 {
                     include_release = true,
                     include_basic_info = true,
+                    include_assets = true,
                     include_tag_count = 20,
                     include_full_description = true
                 }
@@ -86,7 +87,10 @@ public sealed record SteamStoreItem(
     SteamRelease? Release,
     List<SteamTag>? Tags,
     SteamCategories? Categories,
+    SteamAssets? Assets,
     string? FullDescriptionBbcode);
+
+public sealed record SteamAssets(string? AssetUrlFormat, string? Header);
 
 public sealed record SteamBasicInfo(string? ShortDescription);
 
