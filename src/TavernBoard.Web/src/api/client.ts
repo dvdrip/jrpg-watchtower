@@ -76,8 +76,8 @@ async function toHttpError(response: Response): Promise<ApiError> {
   }
 
   if (!isRecord(problem)) {
-    // Sent by a proxy, not by the API.
-    if (status === 502 || status === 503 || status === 504) {
+    // Sent by a proxy or another server. The API's own errors are JSON.
+    if (status === 404 || status === 502 || status === 503 || status === 504) {
       return new ApiError('unreachable', 'API not reachable', { status });
     }
     return new ApiError('http', FALLBACK_TITLES[status] ?? `The API answered with status ${status}`, {

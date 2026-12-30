@@ -58,6 +58,15 @@ describe.each([
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('does not say a record is missing when the list gets a 404', async () => {
+    server.use(http.get(`/api${api}`, () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
+    const { user } = renderApp(path);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this data');
+    get(api, empty);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
 });
 
 describe('Coming soon data', () => {
@@ -454,9 +463,9 @@ describe('News', () => {
     }
   });
 
-  it('says when an item does not exist', async () => {
-    server.use(http.get('/api/news/nope', () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
-    renderApp('/news/nope');
+  it.each(['/news/nope', '/articles/nope'])('says when %s does not exist', async (path) => {
+    server.use(http.get(`/api${path}`, () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
+    renderApp(path);
     expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
