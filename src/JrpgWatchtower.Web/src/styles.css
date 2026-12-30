@@ -1077,4 +1077,8 @@ dialog form > p {
   .quest {
     border: 1px solid;
   }
+
+  .state-error {
+    border-left-width: 4px;
+  }
 }
