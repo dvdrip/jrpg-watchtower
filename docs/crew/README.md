@@ -4,8 +4,8 @@ The review bots show these at the top of their comments. They are original pixel
 
 | Sprite | Bot | Reviews |
 |---|---|---|
-| <img src="shu.png" width="40" alt="Shu"> | Shu | Bugs, tests and data |
-| <img src="mustadio.png" width="40" alt="Mustadio"> | Mustadio | Security |
-| <img src="rena.png" width="40" alt="Rena"> | Rena | Usability and accessibility |
-| <img src="ershin.png" width="40" alt="Ershin"> | Ershin | Builds, CI and docs |
-| <img src="quistis.png" width="40" alt="Quistis"> | Quistis | Repository files and naming |
+| <img src="shu.png" width="48" alt="Shu"> | Shu | Bugs, tests and data |
+| <img src="mustadio.png" width="48" alt="Mustadio"> | Mustadio | Security |
+| <img src="rena.png" width="48" alt="Rena"> | Rena | Usability and accessibility |
+| <img src="ershin.png" width="48" alt="Ershin"> | Ershin | Builds, CI and docs |
+| <img src="quistis.png" width="48" alt="Quistis"> | Quistis | Repository files and naming |
