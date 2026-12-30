@@ -22,21 +22,42 @@ services:
     build:
       context: .
       target: migrate
-    environment: &database
+    environment:
       ConnectionStrings__TavernBoard: Server=sql;Database=TavernBoard;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
     depends_on:
       sql:
         condition: service_healthy
 
+  # Creates the login that the API and the worker use, or updates its password.
+  # The password goes into SQL and a connection string, so other characters are refused.
+  login:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SQLCMDPASSWORD: ${SA_PASSWORD}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env. See .env.example}
+    volumes:
+      - ./docker/app-login.sql:/app-login.sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        case "$$APP_PASSWORD" in
+          *[!A-Za-z0-9_-]*) echo "APP_PASSWORD can only have letters, digits, - and _."; exit 1 ;;
+        esac
+        /opt/mssql-tools18/bin/sqlcmd -C -b -S sql -U sa -i /app-login.sql
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   app:
     build:
       context: .
       target: app
-    environment: *database
+    environment:
+      ConnectionStrings__TavernBoard: Server=sql;Database=TavernBoard;User Id=tavern_app;Password=${APP_PASSWORD};TrustServerCertificate=True
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      migrate:
+      login:
         condition: service_completed_successfully
 
 volumes:

@@ -85,12 +85,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Create a password
+      - name: Create the passwords
         run: |
-          password="Ci1-$(openssl rand -hex 16)"
-          echo "::add-mask::$password"
-          echo "SA_PASSWORD=$password" > .env
-      # Also waits for the database and the migrations.
+          for name in SA_PASSWORD APP_PASSWORD; do
+            password="Ci1-$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> .env
+          done
+      - name: Check that a missing password stops Compose
+        run: if APP_PASSWORD= docker compose config --quiet; then exit 1; fi
+      # Also waits for the database, the migrations and the login.
       - run: docker compose up -d --build
       - name: Check the dashboard and the API
         run: |
@@ -99,11 +103,35 @@ jobs:
           # These read tables, so they fail if the migrations didn't run.
           curl -fsS http://localhost:8080/api/dashboard/summary
           curl -fsS http://localhost:8080/api/upcoming-games
+      - name: Check that the app's login is limited
+        run: |
+          . ./.env
+          sql() {
+            docker compose exec -T -e SQLCMDPASSWORD="$2" sql \
+              /opt/mssql-tools18/bin/sqlcmd -C -b -h -1 -W -S localhost -U "$1" -Q "SET NOCOUNT ON; $3"
+          }
+          logins=$(sql sa "$SA_PASSWORD" "SELECT DISTINCT login_name FROM sys.dm_exec_sessions
+            WHERE is_user_process = 1 AND database_id = DB_ID('TavernBoard')")
+          echo "Connected to the database: $logins"
+          [ "$logins" = tavern_app ]
+          # Hangfire creates its tables like this when the worker starts.
+          sql tavern_app "$APP_PASSWORD" "CREATE TABLE HangFire.Probe (Id int); DROP TABLE HangFire.Probe;
+            IF HAS_PERMS_BY_NAME(NULL, NULL, 'CONTROL SERVER') = 1
+              OR HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+              OR HAS_PERMS_BY_NAME(NULL, NULL, 'CREATE ANY DATABASE') = 1
+              OR HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL') = 1
+              OR HAS_PERMS_BY_NAME('dbo', 'SCHEMA', 'ALTER') = 1
+              THROW 50000, 'The login has too many rights.', 1;"
+          if sql tavern_app "$APP_PASSWORD" "CREATE DATABASE Probe"; then exit 1; fi
+      # The app's password also changes, as when someone edits .env.
       - name: Check that data survives a restart
         run: |
           curl -fsS -H "Content-Type: application/json" http://localhost:8080/api/sources \
             -d '{"name":"CI source","websiteUrl":"https://example.com","sourceType":"Website","reliabilityLevel":"Low"}'
           docker compose down
+          password="Ci2-$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          sed -i "s/^APP_PASSWORD=.*/APP_PASSWORD=$password/" .env
           docker compose up -d
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/sources | grep "CI source"
       - name: Show the logs
