@@ -22,7 +22,7 @@ public class UpcomingGamesServiceTests : PipelineTest
         steam.Items[1] = Item(1, "Eternal Anima", March3, "date_full");
         steam.Items[2] = Item(2, "Stronghold", March3, "date_full", tag: 3);
         steam.Items[3] = Item(3, "Old RPG", March3, null, comingSoon: false);
-        steam.Items[4] = Item(4, "Suikoden", null, "text_tba");
+        steam.Items[4] = Item(4, "Suikoden", null, "text_tba", art: null);
 
         var games = await RefreshAsync(steam);
 
@@ -34,6 +34,10 @@ public class UpcomingGamesServiceTests : PipelineTest
         Assert.Equal("Single-player, Online co-op", games[0].Players);
         Assert.Null(games[0].ReleaseChangedAt);
         Assert.Null(games[1].ReleaseDate);
+        Assert.Equal(
+            "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/abc/header.jpg?t=5",
+            games[0].ImageUrl);
+        Assert.Null(games[1].ImageUrl);
     }
 
     [SqlFact]
@@ -66,6 +70,19 @@ public class UpcomingGamesServiceTests : PipelineTest
         Assert.Equal(ReleasePrecision.Day, game.PreviousReleasePrecision);
         Assert.Equal(new DateOnly(2027, 6, 1), game.ReleaseDate);
         Assert.Equal(ReleasePrecision.Quarter, game.ReleasePrecision);
+    }
+
+    [SqlFact]
+    public async Task Refresh_KeepsHiddenGamesHidden()
+    {
+        await SeedAsync(new UpcomingGame { SteamAppId = 1, Title = "Old title", IsHidden = true });
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Astonishia Story", March3, "date_full");
+
+        var game = Assert.Single(await RefreshAsync(steam));
+
+        Assert.Equal("Astonishia Story", game.Title);
+        Assert.True(game.IsHidden);
     }
 
     [SqlFact]
@@ -147,7 +164,7 @@ public class UpcomingGamesServiceTests : PipelineTest
         return games;
     }
 
-    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1, int type = 0, int[]? players = null) => new
+    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1, int type = 0, int[]? players = null, string? art = "abc/header.jpg") => new
     {
         appid = id,
         success = 1,
@@ -157,6 +174,7 @@ public class UpcomingGamesServiceTests : PipelineTest
         release = new { steam_release_date = date, is_coming_soon = comingSoon, coming_soon_display = display },
         tags = new[] { new { tagid = tag, weight = 10 }, new { tagid = 2, weight = 5 } },
         categories = new { supported_player_categoryids = players ?? [2, 38] },
+        assets = new { asset_url_format = "steam/apps/" + id + "/${FILENAME}?t=5", header = art },
         full_description_bbcode = "[p]Recruit seven heroes.[/p]"
     };
 

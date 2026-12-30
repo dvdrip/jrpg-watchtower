@@ -440,7 +440,14 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HasTownBuilding")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<bool>("IsEarlyAccess")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("bit");
 
                     b.Property<string>("PartyQuote")

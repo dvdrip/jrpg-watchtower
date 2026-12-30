@@ -8,6 +8,7 @@ public class UpcomingGame
     public int SteamAppId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
 
     // The last day of the period when only a month, quarter or year is known.
     public DateOnly? ReleaseDate { get; set; }
@@ -24,6 +25,7 @@ public class UpcomingGame
     public string? TownBuildingQuote { get; set; }
     public string Players { get; set; } = string.Empty;
 
+    public bool IsHidden { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
