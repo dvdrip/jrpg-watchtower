@@ -45,7 +45,7 @@ public sealed class ArticleWritingPipeline(IArticleWritingService writer)
             .Where(source => citedUrls.Contains(SourceUrl.Normalize(source.Url)))
             .ToArray();
 
-        var request = new ArticleWritingRequest(originalTitle, research.Summary, confirmedClaims, verifiedSources);
+        var request = new ArticleWritingRequest(originalTitle, confirmedClaims, verifiedSources);
         try
         {
             return await WriteAsync(request, cancellationToken);
