@@ -147,3 +147,7 @@ Publishing is blocked for non-verified articles, and articles stay queued while 
 To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`). If the post is there, set it to `3` (`Published`).
 
 The publish flow has not been tested against a live Substack account.
+
+## License
+
+The code is under the [MIT License](LICENSE). The DotGothic16 font has its own, the [SIL Open Font License](src/JrpgWatchtower.Web/public/fonts/DotGothic16-LICENSE.txt).
