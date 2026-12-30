@@ -75,6 +75,17 @@ public sealed class ReleasedGamesService(
             return;
         }
 
+        IReadOnlyList<int>? owned = [];
+        if (!string.IsNullOrWhiteSpace(options.Value.ApiKey))
+        {
+            owned = await steam.GetOwnedGamesAsync(steamId, options.Value.ApiKey.Trim(), cancellationToken);
+            if (owned is null)
+            {
+                logger.LogWarning("Steam did not share the list of owned games. Released games were not updated.");
+                return;
+            }
+        }
+
         var tagNames = await steam.GetTagNamesAsync(cancellationToken);
         var likedIds = wishlist.Concat(reviews.Where(review => review.Value).Select(review => review.Key)).Distinct().ToList();
         var liked = (await steam.GetItemsAsync(likedIds, cancellationToken))
@@ -88,7 +99,7 @@ public sealed class ReleasedGamesService(
 
         var (candidates, isComplete) = await FindCandidatesAsync(tagNames, cancellationToken);
         var saved = await dbContext.UpcomingGames.ToDictionaryAsync(game => game.SteamAppId, cancellationToken);
-        var known = wishlist.Concat(reviews.Keys).ToHashSet();
+        var known = wishlist.Concat(reviews.Keys).Concat(owned).ToHashSet();
         var picks = Pick(candidates, liked, tagNames, id =>
             known.Contains(id) || saved.GetValueOrDefault(id) is { } game && (game.IsHidden || game.Match is null));
         if (picks.Count == 0)
