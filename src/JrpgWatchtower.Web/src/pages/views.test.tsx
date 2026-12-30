@@ -117,10 +117,12 @@ describe('Coming soon data', () => {
     const { user } = renderApp('/coming-soon');
     await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
     await waitFor(() => expect(screen.queryByRole('row', { name: /Romancing/ })).not.toBeInTheDocument());
-    await user.click(screen.getByLabelText('Hidden games'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Hide .*Witcher/ })).toHaveFocus());
+    await user.click(screen.getByLabelText('Hidden games only'));
     expect(screen.queryByRole('row', { name: /Witcher/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show Romancing SaGa 3' }));
-    expect(await screen.findByText('No games match these filters')).toBeInTheDocument();
+    expect(await screen.findByText('No hidden games')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('says when hiding a game fails', async () => {
@@ -128,8 +130,8 @@ describe('Coming soon data', () => {
     server.use(http.put('/api/upcoming-games/upcoming-1/hidden', () => HttpResponse.error()));
     const { user } = renderApp('/coming-soon');
     await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that");
-    expect(screen.getByRole('row', { name: /Romancing/ })).toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /Romancing/ });
+    expect(await within(row).findByRole('alert')).toHaveTextContent("Couldn't hide Romancing SaGa 3");
   });
 
   it('filters by combat, party and date', async () => {
