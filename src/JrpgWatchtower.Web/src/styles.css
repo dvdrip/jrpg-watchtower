@@ -35,9 +35,7 @@
   --bad: #ffa28c;
 
   --parchment: #e0d8b2;
-  --sans: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, serif;
-  --sign: 'DotGothic16', var(--sans);
-  --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
+  --font: 'DotGothic16', 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
 }
 
 *,
@@ -50,7 +48,9 @@ body {
   margin: 0;
   background: var(--bg) url('/flagstones.svg') top left / 100rem auto;
   color: var(--text);
-  font: 1rem/1.45 var(--sans);
+  font: 1rem/1.5 var(--font);
+  /* The font has one weight, and a faked bold blurs it. */
+  font-synthesis: none;
   overflow-wrap: anywhere;
 }
 
@@ -58,19 +58,7 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
   line-height: 1.2;
-}
-
-/* The pixel font has one weight, and a faked bold blurs it. */
-h1,
-.brand,
-.brand b,
-.rail nav a,
-.quest h2 {
-  font-family: var(--sign);
-  font-synthesis: none;
-  font-weight: 400;
 }
 
 h1 {
@@ -420,13 +408,12 @@ ol.line .station:not(:last-child)::after {
 .station-count {
   height: 2.25rem;
   color: var(--muted);
-  font: 1.375rem/2.25rem var(--sans);
+  font: 1.375rem/2.25rem var(--font);
   font-variant-numeric: tabular-nums;
 }
 
 .lit .station-count {
   color: var(--text);
-  font-weight: 600;
 }
 
 .station-lamp {
@@ -443,7 +430,7 @@ ol.line .station:not(:last-child)::after {
 }
 
 .station-name {
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.25;
   overflow-wrap: normal;
 }
@@ -479,8 +466,8 @@ main .ledger {
 }
 
 .ledger dd {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .table {
@@ -501,13 +488,8 @@ main .ledger {
 .table thead th {
   border-bottom: 2px solid var(--control-line);
   color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 1rem;
   overflow-wrap: normal;
-}
-
-.table tbody th {
-  font-weight: 600;
 }
 
 .table .col-wide {
@@ -601,7 +583,6 @@ main .ledger {
   margin: 0.25rem 0 0.75rem;
   color: var(--link);
   font-size: 1.125rem;
-  font-weight: 600;
 }
 
 .quest dl {
@@ -639,8 +620,7 @@ main .ledger {
 
 .sub {
   color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font-size: 1rem;
 }
 
 .time {
@@ -649,7 +629,11 @@ main .ledger {
 
 .time .muted {
   display: inline-block;
-  font-size: 0.875rem;
+  font-size: 1rem;
+}
+
+.table .time .muted {
+  display: block;
 }
 
 .row-actions {
@@ -659,7 +643,7 @@ main .ledger {
 
 .error-text {
   max-width: 40rem;
-  font: 0.8125rem/1.45 var(--mono);
+  font: 1rem/1.45 var(--font);
   white-space: pre-wrap;
 }
 
@@ -714,21 +698,19 @@ main .results {
 
 .button-small {
   padding: 0.1875rem 0.5625rem;
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 .button-primary {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-text);
-  font-weight: 600;
 }
 
 .button-danger {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--danger-text);
-  font-weight: 600;
 }
 
 input,
@@ -747,10 +729,6 @@ textarea {
   border: 2px solid var(--bad);
 }
 
-label {
-  font-weight: 600;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -764,7 +742,7 @@ label {
 }
 
 .filter label {
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 .filter-check {
@@ -820,12 +798,11 @@ label {
 
 .hint {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 .field-error {
   color: var(--bad);
-  font-weight: 600;
 }
 
 dialog {
@@ -888,7 +865,6 @@ dialog form > p {
 
 .saved {
   color: var(--ok);
-  font-weight: 600;
 }
 
 .saved:not(:empty) {
@@ -904,7 +880,7 @@ dialog form > p {
 
 .facts dt {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 .lede {
@@ -924,7 +900,7 @@ dialog form > p {
   max-width: 54rem;
   margin: 0.75rem 0 0;
   padding: 1.25rem;
-  font: 0.875rem/1.6 var(--mono);
+  font: 1rem/1.6 var(--font);
   white-space: pre-wrap;
 }
 
@@ -951,7 +927,7 @@ dialog form > p {
 
 .host {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 @media (max-width: 75rem) {
@@ -992,7 +968,7 @@ dialog form > p {
   }
 
   .station-name {
-    font-size: 0.9375rem;
+    font-size: 1rem;
   }
 
   ol.line .station:not(:last-child)::after {
@@ -1038,7 +1014,7 @@ dialog form > p {
   .table td::before {
     color: var(--muted);
     content: attr(data-label);
-    font-size: 0.875rem;
+    font-size: 1rem;
   }
 
   .table .col-number {
