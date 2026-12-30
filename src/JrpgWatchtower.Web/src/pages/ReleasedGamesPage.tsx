@@ -29,10 +29,14 @@ function ReleasedGames({ title, recent, note }: { title: string; recent: boolean
       <QueryView query={query}>
         {(all) => {
           const games = all.filter((game) => game.isRecent === recent);
+          if (games.length === 0 && all.length > 0) {
+            return <EmptyState title={recent ? 'Nothing new in the last 90 days' : 'No older games yet'} />;
+          }
+
           return games.length === 0 ? (
             <EmptyState title="No games here yet">
               <p>
-                These come from the RPGs you wishlisted or reviewed on Steam. Set <code>Steam:WishlistId</code> in the
+                These come from the RPGs you wishlisted or recommended on Steam. Set <code>Steam:WishlistId</code> in the
                 worker and make the wishlist public. The list updates every six hours.
               </p>
             </EmptyState>
@@ -46,7 +50,7 @@ function ReleasedGames({ title, recent, note }: { title: string; recent: boolean
 }
 
 export function JustReleasedPage() {
-  return <ReleasedGames title="Just released" recent note="out in the last 90 days, wishlisted ones first" />;
+  return <ReleasedGames title="Just released" recent note="out in the last 90 days, wishlisted ones first, then similar RPGs" />;
 }
 
 export function AlreadyOutPage() {

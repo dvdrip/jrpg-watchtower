@@ -101,6 +101,66 @@ public class ReleasedGamesServiceTests : PipelineTest
             Assert.Equal("Upcoming", Assert.Single(await service.ListAsync()).Title));
     }
 
+    [SqlTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HiddenGame_StaysHiddenAfterLeavingTheWishlist(bool startsAsPick)
+    {
+        await SeedAsync(new UpcomingGame
+        {
+            SteamAppId = 10,
+            Title = "Hidden",
+            IsReleased = true,
+            ReleaseDate = new(2020, 1, 1),
+            Match = startsAsPick ? 1 : null,
+            IsHidden = true
+        });
+        var steam = Steam();
+        var hidden = Item(10, "Hidden", LongAgo, 95, 2000);
+        steam.Search = [hidden];
+        steam.Wishlist.Add(hidden);
+        await RefreshWishlistAsync(steam);
+        await RefreshAsync(steam);
+
+        steam.Wishlist.Remove(hidden);
+        await RefreshWishlistAsync(steam);
+
+        var game = Assert.Single(await RefreshAsync(steam));
+        Assert.Equal(("Hidden", true), (game.Title, game.IsHidden));
+    }
+
+    [SqlFact]
+    public async Task Refresh_ChangesNothingWhenTheProfileIsPrivate()
+    {
+        var steam = Steam();
+        steam.Search = [Item(10, "Suikoden", LongAgo, 94, 2000)];
+        steam.IsPrivate = true;
+
+        Assert.Empty(await RefreshAsync(steam));
+    }
+
+    [SqlFact]
+    public async Task Refresh_KeepsOldPicksWhenOneSearchIsEmpty()
+    {
+        var steam = Steam();
+        steam.Search = [Item(10, "Suikoden", LongAgo, 94, 2000)];
+        await RefreshAsync(steam);
+
+        steam.Search = [Item(11, "Wild Arms", LongAgo, 94, 2000)];
+        steam.EmptySearchTag = TurnBased;
+
+        Assert.Equal(["Suikoden", "Wild Arms"], (await RefreshAsync(steam)).Select(game => game.Title).Order());
+    }
+
+    [SqlFact]
+    public async Task Refresh_IgnoresAnImpossibleDate()
+    {
+        var steam = Steam();
+        steam.Search = [Item(10, "Suikoden", LongAgo, 94, 2000), Item(11, "Broken", null, 94, 2000)];
+
+        Assert.Equal("Suikoden", Assert.Single(await RefreshAsync(steam)).Title);
+    }
+
     [SqlFact]
     public async Task Refresh_KeepsTheListWhenSteamFindsNothing()
     {
@@ -150,17 +210,20 @@ public class ReleasedGamesServiceTests : PipelineTest
         return games;
     }
 
+    private Task RefreshWishlistAsync(FakeSteam steam) =>
+        RunAsync<IUpcomingGamesService>(Settings, Use(steam), service => service.RefreshAsync());
+
     private static FakeSteam Steam(DateTimeOffset? wishlistReleased = null) =>
         new() { Wishlist = [Item(1, "On the wishlist", wishlistReleased ?? LongAgo, 95, 2000)] };
 
-    private static StoreItem Item(int id, string name, DateTimeOffset released, int percent, int reviews, params int[] tags) =>
+    private static StoreItem Item(int id, string name, DateTimeOffset? released, int percent, int reviews, params int[] tags) =>
         new(id, new
         {
             appid = id,
             success = 1,
             name,
             basic_info = new { short_description = "An adventure." },
-            release = new { steam_release_date = released.ToUnixTimeSeconds() },
+            release = new { steam_release_date = released?.ToUnixTimeSeconds() ?? long.MaxValue },
             reviews = new { summary_filtered = new { review_count = reviews, percent_positive = percent } },
             tags = (tags.Length == 0 ? [Jrpg, TurnBased] : tags).Select(tag => new { tagid = tag }),
             categories = new { supported_player_categoryids = new[] { 2 } }
@@ -173,12 +236,16 @@ public class ReleasedGamesServiceTests : PipelineTest
         public List<StoreItem> Wishlist { get; set; } = [];
         public List<StoreItem> Search { get; set; } = [];
         public List<(int Id, bool Liked)> Reviews { get; set; } = [];
+        public bool IsPrivate { get; set; }
+        public int? EmptySearchTag { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = Uri.UnescapeDataString(request.RequestUri!.AbsoluteUri);
             var text = request.RequestUri.AbsolutePath switch
             {
+                var path when IsPrivate && path.Contains("/recommended", StringComparison.Ordinal) =>
+                    "<div class=\"profile_private_info\"></div>",
                 var path when path.Contains("/recommended", StringComparison.Ordinal) => string.Concat(Reviews.Select(review =>
                     $"<div data-panel=\"x\" class=\"review_box\"><a href=\"https://steamcommunity.com/app/{review.Id}\"><img src=\"icon_thumbs{(review.Liked ? "Up" : "Down")}.png\"></a></div>")),
                 var path when path.Contains("GetWishlist", StringComparison.Ordinal) =>
@@ -193,7 +260,14 @@ public class ReleasedGamesServiceTests : PipelineTest
                     }
                 }),
                 var path when path.Contains("IStoreQueryService", StringComparison.Ordinal) =>
-                    Json(new { response = new { store_items = Search.Select(item => item.Body) } }),
+                    Json(new
+                    {
+                        response = new
+                        {
+                            store_items = (url.Contains($"\"tagids\":[\"{EmptySearchTag}\"]", StringComparison.Ordinal) ? [] : Search)
+                                .Select(item => item.Body)
+                        }
+                    }),
                 _ => Json(new[]
                 {
                     new { tagid = Jrpg, name = "JRPG" }, new { tagid = TurnBased, name = "Turn-Based Combat" },

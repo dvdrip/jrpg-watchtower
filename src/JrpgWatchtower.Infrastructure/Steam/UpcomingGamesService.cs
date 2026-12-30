@@ -73,6 +73,7 @@ public sealed class UpcomingGamesService(
         var now = timeProvider.GetUtcNow();
 
         var recent = SteamGame.RecentSince(now);
+        var removed = new List<Guid>();
 
         foreach (var item in items.Where(item => item.Release is not null))
         {
@@ -80,9 +81,13 @@ public sealed class UpcomingGamesService(
             var game = saved.GetValueOrDefault(item.Appid);
             if (!item.Release!.IsComingSoon && !(SteamGame.ReadReleaseDay(item.Release) >= recent))
             {
-                if (game is not null)
+                if (game is { IsHidden: true })
                 {
-                    dbContext.UpcomingGames.Remove(game);
+                    SteamGame.Update(game, item, tags, now);
+                }
+                else if (game is not null)
+                {
+                    removed.Add(game.Id);
                 }
 
                 continue;
@@ -105,8 +110,11 @@ public sealed class UpcomingGamesService(
         }
 
         // Steam can stop answering for a game it took down, or only for a moment. Matches belong to ReleasedGamesService.
-        dbContext.UpcomingGames.RemoveRange(saved.Values.Where(game => game.Match is null &&
-            (!wishlist.Contains(game.SteamAppId) || now - game.UpdatedAt > KeepUnconfirmed)));
+        removed.AddRange(saved.Values
+            .Where(game => game.Match is null &&
+                (!wishlist.Contains(game.SteamAppId) || now - game.UpdatedAt > KeepUnconfirmed))
+            .Select(game => game.Id));
         await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.UpcomingGames.DeleteVisibleAsync(removed, cancellationToken);
     }
 }

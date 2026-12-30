@@ -1,6 +1,7 @@
 using JrpgWatchtower.Core.Entities;
 using JrpgWatchtower.Core.Enums;
 using JrpgWatchtower.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
 
 namespace JrpgWatchtower.Infrastructure.Steam;
 
@@ -10,6 +11,9 @@ internal static class SteamGame
     public const int SinglePlayerCategory = 2;
 
     private const int RecentDays = 90;
+
+    // The year 9000. Anything later is a mistake in the store.
+    private const long MaxDate = 221_845_392_000;
 
     // Steam shows its dates in this time zone.
     private static readonly TimeZoneInfo SteamTime = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
@@ -26,6 +30,13 @@ internal static class SteamGame
     public static DateOnly RecentSince(DateTimeOffset now) =>
         DateOnly.FromDateTime(now.UtcDateTime).AddDays(-RecentDays);
 
+    // A hidden game stays saved whatever happens to it, or it could be suggested again.
+    public static Task<int> DeleteVisibleAsync(
+        this DbSet<UpcomingGame> games,
+        List<Guid> ids,
+        CancellationToken cancellationToken) =>
+        games.Where(game => ids.Contains(game.Id) && !game.IsHidden).ExecuteDeleteAsync(cancellationToken);
+
     public static HashSet<string> ReadTags(SteamStoreItem item, IReadOnlyDictionary<int, string> tagNames) =>
         (item.Tags ?? [])
             .Select(tag => tagNames.GetValueOrDefault(tag.TagId))
@@ -33,7 +44,7 @@ internal static class SteamGame
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public static DateOnly? ReadReleaseDay(SteamRelease? release) =>
-        release is { IsComingSoon: false, SteamReleaseDate: > 0 } ? ReadDay(release.SteamReleaseDate.Value) : null;
+        release is { IsComingSoon: false, SteamReleaseDate: > 0 and < MaxDate } ? ReadDay(release.SteamReleaseDate.Value) : null;
 
     public static bool IsRpg(HashSet<string> tags) =>
         tags.Any(tag => tag.EndsWith("RPG", StringComparison.OrdinalIgnoreCase));
@@ -115,7 +126,7 @@ internal static class SteamGame
             "date_year" => ReleasePrecision.Year,
             _ => ReleasePrecision.Unknown
         };
-        if (precision == ReleasePrecision.Unknown || release.SteamReleaseDate is not > 0)
+        if (precision == ReleasePrecision.Unknown || release.SteamReleaseDate is not (> 0 and < MaxDate))
         {
             return (null, ReleasePrecision.Unknown);
         }

@@ -73,7 +73,8 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
     }
 
     // Steam has no API for someone's reviews, so this reads the public profile page. The value says whether they liked the game.
-    public async Task<IReadOnlyDictionary<int, bool>> GetReviewsAsync(string steamId, CancellationToken cancellationToken)
+    // A private profile gives null.
+    public async Task<IReadOnlyDictionary<int, bool>?> GetReviewsAsync(string steamId, CancellationToken cancellationToken)
     {
         var reviews = new Dictionary<int, bool>();
         for (var page = 1; page <= MaxReviewPages; page++)
@@ -81,6 +82,11 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
             var html = await httpClient.GetStringAsync(
                 $"https://steamcommunity.com/profiles/{Uri.EscapeDataString(steamId)}/recommended/?p={page}",
                 cancellationToken);
+            if (html.Contains("profile_private_info", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             var before = reviews.Count;
             foreach (var box in html.Split("class=\"review_box\"").Skip(1))
             {
