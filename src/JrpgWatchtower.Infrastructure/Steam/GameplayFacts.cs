@@ -41,7 +41,9 @@ public sealed partial record GameplayFacts(
         return new GameplayFacts(
             ReadCombat(tags, summary, sentences),
             tags.Contains("Party-Based RPG") || sentences.Any(sentence =>
-                PartyRegex().IsMatch(sentence) || RecruitRegex().IsMatch(sentence)),
+                PartyRegex().IsMatch(sentence) ||
+                RecruitRegex().IsMatch(sentence) ||
+                RecruitCountRegex().IsMatch(sentence)),
             partyQuote,
             townQuote is not null || TownTags.Any(tags.Contains),
             townQuote);
@@ -59,13 +61,16 @@ public sealed partial record GameplayFacts(
             (true, false) when TacticalTags.Count(tags.Contains) >= 2 => CombatStyle.TacticalTurnBased,
             (true, false) => CombatStyle.TurnBased,
             (false, true) => CombatStyle.Action,
-            _ when description.Any(TurnBasedRegex().IsMatch) => CombatStyle.TurnBased,
+            _ when description.Any(TurnBasedRegex().IsMatch) => description.Any(ActionRegex().IsMatch)
+                ? CombatStyle.TurnBasedAndAction
+                : CombatStyle.TurnBased,
             _ => tags.Contains("Action") ? CombatStyle.Action : CombatStyle.NotStated
         };
     }
 
     private static int PartyScore(string sentence) =>
-        (CharacterCountRegex().IsMatch(sentence) ? 2 : 0) + (RecruitRegex().IsMatch(sentence) ? 1 : 0);
+        (CharacterCountRegex().IsMatch(sentence) ? 2 : 0) + (RecruitRegex().IsMatch(sentence) ? 1 : 0) +
+        (RecruitCountRegex().IsMatch(sentence) ? 2 : 0);
 
     private static List<string> Sentences(string bbcode)
     {
@@ -106,12 +111,17 @@ public sealed partial record GameplayFacts(
     private static partial Regex RecruitRegex();
 
     [GeneratedRegex(
+        @"\b(?:[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|dozens?|hundreds?)\b\+? recruitable\b|\brecruit(?:ing)? (?:up to |over |more than |as many as )?(?:[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|dozens?|hundreds?)\b",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex RecruitCountRegex();
+
+    [GeneratedRegex(
         @"\bparty members?\b|\byour party\b|\b(?:your|his|her|their) companions\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex PartyRegex();
 
     [GeneratedRegex(
-        @"\b(?:re)?(?:build|building|expand|upgrade|develop|manage|customi[sz]e)(?: up)? (?:your|the|a|an|their|his|her)(?: (?!(?:in|at|and|for|from|to|with|of)\b)[\w'’-]+){0,2} (?:town|village|city|base|castle|headquarters|settlement|homestead|kingdom)\b",
+        @"\b(?:re)?(?:build|building|expand|upgrade|develop|manage|customi[sz]e)(?: up)? (?:your|the|a|an|their|his|her)(?: (?!(?:in|at|and|for|from|to|with|of)\b)[\w'’-]+){0,2} (?:town|village|city|base|castle|headquarters|settlement|homestead|kingdom)\b(?!\s+(?:stats?|attributes?|attack|defen[cs]e|damage|health|speed|power|level|class|skills?|abilit(?:y|ies)|weapons?|characters?|units?|guards?)\b)",
         RegexOptions.IgnoreCase)]
     private static partial Regex TownRegex();
 
@@ -119,7 +129,7 @@ public sealed partial record GameplayFacts(
     private static partial Regex TownBuildingRegex();
 
     [GeneratedRegex(
-        @"\b(?:no|not|without|never|unlike)\b[^.!?,]{0,25}\b(?:party|companions?|recruit\w*|allies|characters|heroes|turn[- ]based|real[- ]time|action|town|village|city|base|castle)\b",
+        @"\b(?:no|not|without|never|unlike|cannot|forget|\w+n['’]t)\b[^.!?,]{0,25}\b(?:party|companions?|recruit\w*|allies|characters|heroes|turn[- ]based|real[- ]time|action|town|village|city|base|castle)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex NegatedRegex();
 
