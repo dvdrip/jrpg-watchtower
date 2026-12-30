@@ -1,0 +1,4 @@
+forest.png, cottage.png and tree.png are from "SunnyLand Forest" by Luis Zuno (ansimuz):
+https://opengameart.org/content/sunnyland-forest
+
+License: CC0, public domain. The layers were combined and darkened for this site.

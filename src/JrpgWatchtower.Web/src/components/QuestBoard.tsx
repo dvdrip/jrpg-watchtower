@@ -26,14 +26,9 @@ const COMBAT_LABELS: Partial<Record<CombatStyle, string>> = {
 
 const combatLabel = (combat: CombatStyle) => COMBAT_LABELS[combat] ?? enumLabel(combat);
 
-function Feature({ present, label, quote }: { present: boolean; label: string; quote: string | null }) {
+function Feature({ present, quote }: { present: boolean; quote: string | null }) {
   if (!present && !quote) return <span className="muted">Not stated</span>;
-  return (
-    <>
-      {present ? label : 'Characters'}
-      {quote && <p className="sub">“{quote}”</p>}
-    </>
-  );
+  return present ? 'Yes' : 'See quote';
 }
 
 interface QuestProps<T extends BoardGame> {
@@ -62,7 +57,6 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
       <div className="quest-release">
         {headline}
       </div>
-      {game.summary && <p className="sub clamp">{game.summary}</p>}
       <dl>
         <div>
           <dt>Combat</dt>
@@ -71,15 +65,15 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
           </dd>
         </div>
         <div>
-          <dt>Party and characters</dt>
+          <dt>Party</dt>
           <dd>
-            <Feature present={game.hasParty} label="Yes" quote={game.partyQuote} />
+            <Feature present={game.hasParty} quote={game.partyQuote} />
           </dd>
         </div>
         <div>
           <dt>Town building</dt>
           <dd>
-            <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />
+            <Feature present={game.hasTownBuilding} quote={game.townBuildingQuote} />
           </dd>
         </div>
         <div>
@@ -87,6 +81,11 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
           <dd>{game.players || <span className="muted">Not stated</span>}</dd>
         </div>
       </dl>
+      <div className="sub quest-text">
+        {game.summary && <p>{game.summary}</p>}
+        {game.partyQuote && <p>Party: “{game.partyQuote}”</p>}
+        {game.townBuildingQuote && <p>Town: “{game.townBuildingQuote}”</p>}
+      </div>
       <button
         type="button"
         id={hideButtonId(game)}
