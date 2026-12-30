@@ -54,6 +54,11 @@ public class GameplayFactsTests
     [InlineData("Manage to escape the castle before dawn.", "", false, null)]
     [InlineData("Develop your character and save the kingdom.", "", false, null)]
     [InlineData("Upgrade your weapons in every town.", "", false, null)]
+    [InlineData("Upgrade your base stats.", "", false, null)]
+    [InlineData("Upgrade your base attack and defense.", "", false, null)]
+    [InlineData("Manage the city guard.", "", false, null)]
+    [InlineData("Forget complex base building.", "", false, null)]
+    [InlineData("Build a base of operations.", "", true, "Build a base of operations.")]
     [InlineData("Upgrade your weapons in the city.", "", false, null)]
     [InlineData("The heroes stand up to restore the village.", "", false, null)]
     public void Read_FindsTownBuilding(string description, string tags, bool expected, string? quote)
@@ -66,6 +71,9 @@ public class GameplayFactsTests
 
     [Theory]
     [InlineData("No party members, no help: you are alone.")]
+    [InlineData("You don't recruit companions here.")]
+    [InlineData("There aren’t any party members.")]
+    [InlineData("You cannot recruit allies.")]
     [InlineData("A solo adventure with no recruitable characters.")]
     [InlineData("You are a fresh recruit in the royal army.")]
     [InlineData("We are still recruiting actors for the competition.")]
@@ -78,10 +86,24 @@ public class GameplayFactsTests
     }
 
     [Theory]
+    [InlineData("This isn't a turn-based RPG.", CombatStyle.Action)]
+    [InlineData("Blends turn-based and real-time combat.", CombatStyle.TurnBasedAndAction)]
     [InlineData("A bullet hell, turn-based RPG.", CombatStyle.TurnBased)]
     [InlineData("Unlike a turn-based game, you never wait.", CombatStyle.Action)]
     public void Read_ChecksTheDescriptionBeforeTrustingALooseActionTag(string description, CombatStyle expected) =>
         Assert.Equal(expected, Read(description, "RPG,Action").Combat);
+
+    [Theory]
+    [InlineData("130 recruitable generals across ranks and elements")]
+    [InlineData("Recruit 108 generals.")]
+    [InlineData("Recruit over twenty warriors.")]
+    public void Read_QuotesARecruitCountWhateverTheyAreCalled(string description)
+    {
+        var facts = Read(description);
+
+        Assert.True(facts.HasParty);
+        Assert.Equal(description, facts.PartyQuote);
+    }
 
     [Fact]
     public void Read_RemovesListMarkup() =>
