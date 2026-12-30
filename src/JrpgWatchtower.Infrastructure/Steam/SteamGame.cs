@@ -108,7 +108,7 @@ internal static class SteamGame
         game.PartyQuote = facts.PartyQuote;
         game.PartySize = known?.PartySize ?? facts.PartySize;
         game.HasRecruiting = known?.HasRecruiting ?? (facts.HasRecruiting ? true : null);
-        game.RecruitCount = known?.HasRecruiting is null ? facts.RecruitCount : known.RecruitCount;
+        game.RecruitCount = known?.HasRecruiting == false ? null : known?.RecruitCount ?? facts.RecruitCount;
         game.IsRecruitCountSpoiler = known?.IsRecruitCountSpoiler ?? false;
         game.HasTownBuilding = known?.HasTownBuilding ?? (facts.HasTownBuilding ? true : null);
         game.TownBuildingQuote = facts.TownBuildingQuote;

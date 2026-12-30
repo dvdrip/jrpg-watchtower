@@ -11,7 +11,7 @@ public sealed record CheckedGame(string? PartySize, string Source)
     // Null when no source answers it.
     public bool? HasRecruiting { get; init; }
 
-    // How many can join you in the whole game.
+    // Everyone you can have in the whole game, your own character included.
     public string? RecruitCount { get; init; }
 
     // A total the publisher doesn't advertise can give away that more characters join later.
@@ -97,7 +97,7 @@ public sealed record CheckedGame(string? PartySize, string Source)
                 HasRecruiting = false
             },
             // Tales of Eternia
-            [3470960] = new("4 active", "https://www.pushsquare.com/reviews/ps5/tales-of-eternia-remastered")
+            [3470960] = new("4 active", "https://en.wikipedia.org/wiki/Tales_of_Eternia")
             {
                 HasRecruiting = true,
                 RecruitCount = "6",
@@ -128,7 +128,7 @@ public sealed record CheckedGame(string? PartySize, string Source)
                 HasTownBuilding = true
             },
             // Suikoden STAR LEAP
-            [3668850] = new("6 active", "https://www.konami.com/games/suikoden/star_leap/eu/en/")
+            [3668850] = new("6 active", "https://www.konami.com/games/suikoden/star_leap/eu/en/system/battle")
             {
                 HasRecruiting = true,
                 RecruitCount = "108",
@@ -172,7 +172,7 @@ public sealed record CheckedGame(string? PartySize, string Source)
             [362960] = new("4 active", "https://www.rpgsite.net/review/5073-tyranny-review")
             {
                 HasRecruiting = true,
-                RecruitCount = "6",
+                RecruitCount = "7",
                 IsRecruitCountSpoiler = true,
                 HasTownBuilding = true
             },
@@ -190,7 +190,7 @@ public sealed record CheckedGame(string? PartySize, string Source)
             [47810] = new("4 active", "https://gamepressure.com/dragonageorigins/world-atlas-followers-introduction/z02275")
             {
                 HasRecruiting = true,
-                RecruitCount = "10",
+                RecruitCount = "11",
                 IsRecruitCountSpoiler = true
             },
             // Ruined King
