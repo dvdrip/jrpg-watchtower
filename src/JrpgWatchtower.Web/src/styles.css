@@ -578,7 +578,7 @@ main .ledger {
 
 .quest dl {
   display: grid;
-  grid-row: 4 / span 4;
+  grid-row: 5 / span 4;
   grid-template-rows: subgrid;
   margin-bottom: 0.75rem;
   border-top: 1px solid var(--line);
@@ -597,7 +597,7 @@ main .ledger {
 }
 
 .quest-text {
-  grid-row: 8;
+  grid-row: 9;
 }
 
 .quest-text p + p {
@@ -611,7 +611,8 @@ main .ledger {
 }
 
 .quest .field-error {
-  grid-row: 9;
+  grid-row: 4;
+  margin-bottom: 0.75rem;
 }
 
 .list-note {
