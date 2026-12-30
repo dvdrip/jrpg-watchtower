@@ -22,6 +22,8 @@ describe.each([
     empty: [],
     text: 'No upcoming games yet',
   },
+  { view: 'Just released', path: '/just-released', api: '/released-games', empty: [], text: 'No games here yet' },
+  { view: 'Already out', path: '/already-out', api: '/released-games', empty: [], text: 'No games here yet' },
   { view: 'Sources', path: '/sources', api: '/sources', empty: [], text: 'No sources yet' },
   { view: 'News', path: '/news', api: '/news', empty: data.paged([]), text: 'No news items yet' },
   { view: 'Articles', path: '/articles', api: '/articles', empty: data.paged([]), text: 'No articles yet' },
@@ -147,6 +149,37 @@ describe('Coming soon data', () => {
     await user.click(screen.getByLabelText('Has a date'));
     expect(screen.queryByRole('article', { name: /Witcher/ })).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: /Romancing/ })).toBeInTheDocument();
+  });
+});
+
+describe('Released games', () => {
+  const recent = {
+    ...data.releasedGame,
+    id: 'released-2',
+    title: 'Final Fantasy Resonance',
+    releaseDate: '2026-10-22',
+    isRecent: true,
+    isWishlisted: true,
+    reviewPercent: null,
+    reviewCount: null,
+  };
+  beforeEach(() => get('/released-games', [recent, data.releasedGame]));
+
+  it('lists older games with their reviews', async () => {
+    renderApp('/already-out');
+    const quest = await screen.findByRole('article', { name: 'Metaphor: ReFantazio' });
+    expect(within(quest).getByText('Oct 11, 2024')).toBeInTheDocument();
+    expect(within(quest).getByText('89% positive from 26,178 reviews')).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByLabelText('Has a date')).not.toBeInTheDocument();
+  });
+
+  it('lists recent releases and marks wishlisted ones', async () => {
+    renderApp('/just-released');
+    const quest = await screen.findByRole('article', { name: 'Final Fantasy Resonance' });
+    expect(within(quest).getByText('On your wishlist')).toBeInTheDocument();
+    expect(within(quest).getByText('No reviews yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 });
 

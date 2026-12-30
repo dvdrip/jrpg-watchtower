@@ -43,5 +43,9 @@ public static class WorkerHost
             "upcoming-games",
             jobs => jobs.RefreshUpcomingGamesAsync(CancellationToken.None),
             "5 * * * *");
+        manager.AddOrUpdate<RecurringJobs>(
+            "released-games",
+            jobs => jobs.RefreshReleasedGamesAsync(CancellationToken.None),
+            "35 */6 * * *");
     }
 }

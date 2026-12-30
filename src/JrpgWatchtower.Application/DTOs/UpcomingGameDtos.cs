@@ -23,6 +23,26 @@ public sealed record UpcomingGameDto(
     string Players,
     bool IsHidden);
 
+public sealed record ReleasedGameDto(
+    Guid Id,
+    int SteamAppId,
+    string Title,
+    string Summary,
+    string? ImageUrl,
+    DateOnly ReleaseDate,
+    bool IsRecent,
+    bool IsWishlisted,
+    int? ReviewPercent,
+    int? ReviewCount,
+    bool IsEarlyAccess,
+    CombatStyle Combat,
+    bool HasParty,
+    string? PartyQuote,
+    bool HasTownBuilding,
+    string? TownBuildingQuote,
+    string Players,
+    bool IsHidden);
+
 public sealed record HideUpcomingGameRequest
 {
     [Required]
