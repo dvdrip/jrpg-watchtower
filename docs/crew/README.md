@@ -1,6 +1,6 @@
 # Crew portraits
 
-The review bots show these at the top of their comments. They are original pixel drawings, covered by this repository's license.
+The review bots show these at the top of their comments. They are original pixel drawings, covered by this repository's license. The characters and their names belong to their game publishers. This project is not affiliated with them.
 
 | Portrait | Bot | Reviews |
 |---|---|---|
