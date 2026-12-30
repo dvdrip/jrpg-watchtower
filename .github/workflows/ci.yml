@@ -76,3 +76,36 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  docker:
+    name: Docker build and start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create a password
+        run: |
+          password="Ci1-$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "SA_PASSWORD=$password" > .env
+      # Also waits for the database and the migrations.
+      - run: docker compose up -d --build
+      - name: Check the dashboard and the API
+        run: |
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/ | grep "<title>Tavern Board</title>"
+          # These read tables, so they fail if the migrations didn't run.
+          curl -fsS http://localhost:8080/api/dashboard/summary
+          curl -fsS http://localhost:8080/api/upcoming-games
+      - name: Check that data survives a restart
+        run: |
+          curl -fsS -H "Content-Type: application/json" http://localhost:8080/api/sources \
+            -d '{"name":"CI source","websiteUrl":"https://example.com","sourceType":"Website","reliabilityLevel":"Low"}'
+          docker compose down
+          docker compose up -d
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/sources | grep "CI source"
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs

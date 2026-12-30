@@ -79,6 +79,36 @@ Open http://localhost:5173. The dashboard is optional: the worker runs without i
 
 Release builds include the dashboard in the API's `wwwroot` folder, so the API serves both. The API has no sign-in and only answers on localhost. Don't expose it to a network.
 
+## Run in Docker
+
+You need Docker with Compose, such as Docker Desktop. This is optional: everything above works without it.
+
+Copy `.env.example` to `.env` and set `SA_PASSWORD`. Then use Docker for the database only, or for the dashboard too.
+
+**Database only**, while you work on the code:
+
+```powershell
+docker compose up -d sql
+```
+
+Point the API, the worker and `dotnet ef` at it in each terminal, with your own password:
+
+```powershell
+$env:ConnectionStrings__TavernBoard = "Server=localhost,1433;Database=TavernBoard;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True"
+```
+
+**Database, API and dashboard**:
+
+```powershell
+docker compose up -d --build
+```
+
+Open http://localhost:8080. This also creates the database and applies new migrations.
+
+The worker still runs on Windows, because the first Substack sign-in needs a visible browser. Give it the connection string above.
+
+The database starts empty and doesn't include your LocalDB data. It is kept in a Docker volume: `docker compose down` keeps it, and `docker compose down -v` deletes it. The ports only answer on this PC. If something already uses 1433 or 8080, change the first port number in `compose.yaml`.
+
 ## Run a release
 
 Each release has three zips for 64-bit Windows: `api`, `worker` and `database`. They need the ASP.NET Core 10 runtime.
