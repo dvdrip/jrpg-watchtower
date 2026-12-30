@@ -1,60 +1,37 @@
+/* Mossy flagstones with parchment laid on them. Colours on parchment are set further down. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --bg: #e8edec;
-  --panel: #f8faf9;
-  --line: #c2cdca;
-  --control-line: #6f827e;
-  --text: #14211f;
-  --muted: #4a5c59;
-  --link: #0a5563;
-  --focus: #a14f00;
+  --bg: #20281f;
+  --panel: #1b271e;
+  --line: #46543f;
+  --control-line: #a3a472;
+  --text: #f4efd6;
+  --muted: #cdcda6;
+  --link: #e9cf74;
+  --focus: #f7d766;
 
-  --rail: #0f2226;
-  --rail-text: #dbe6e4;
-  --rail-muted: #9fb3b1;
-  --lamp: #f2b84b;
-  --lamp-edge: #8f5a00;
+  --rail: #13221a;
+  --rail-text: #ece6c8;
+  --rail-muted: #b5bd92;
+  --lamp: #dcae45;
+  --lamp-edge: #7a4b00;
+  --wax: #a5301c;
 
-  --primary: #17424a;
-  --primary-text: #ffffff;
-  --danger: #9c2a1c;
-  --danger-text: #ffffff;
+  --primary: #dda63f;
+  --primary-text: #21150a;
+  --danger: #a5301c;
+  --danger-text: #fff1da;
 
-  --ok: #1c6538;
-  --busy: #1c5684;
-  --warn: #7d4a00;
-  --bad: #a3271a;
+  --ok: #a5d08f;
+  --busy: #9cc5e6;
+  --warn: #f0bd62;
+  --bad: #ffa28c;
 
-  --sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  --sign: Bahnschrift, 'DIN Alternate', 'Franklin Gothic Medium', 'Arial Narrow', var(--sans);
+  --parchment: #e0d8b2;
+  --sans: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, serif;
+  --sign: var(--sans);
   --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #10191c;
-    --panel: #162225;
-    --line: #2d3e42;
-    --control-line: #748b8b;
-    --text: #dde7e5;
-    --muted: #9fb1af;
-    --link: #8dd0da;
-    --focus: #f2b84b;
-
-    --rail: #0a1214;
-    --lamp-edge: #f2b84b;
-
-    --primary: #f2b84b;
-    --primary-text: #1b1503;
-    --danger: #ff9d8a;
-    --danger-text: #2b0a05;
-
-    --ok: #8ed0a0;
-    --busy: #90c6ea;
-    --warn: #f0bd62;
-    --bad: #ff9d8a;
-  }
 }
 
 *,
@@ -65,9 +42,9 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--bg) url('/flagstones.svg') top left / 48rem auto;
   color: var(--text);
-  font: 0.9375rem/1.45 var(--sans);
+  font: 1rem/1.45 var(--sans);
   overflow-wrap: anywhere;
 }
 
@@ -81,12 +58,12 @@ h3 {
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-size: 2.25rem;
   text-wrap: balance;
 }
 
 h2 {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
 }
 
 h3 {
@@ -129,6 +106,44 @@ a:hover {
   white-space: nowrap;
 }
 
+.table,
+.state,
+.notice,
+.markdown,
+.pipeline,
+.ledger,
+.quest,
+dialog {
+  color-scheme: light;
+
+  --panel: var(--parchment);
+  --line: #bcb384;
+  --control-line: #5c5e33;
+  --text: #20261a;
+  --muted: #43462a;
+  --link: #7a2812;
+  --focus: #7a2812;
+  --primary: #28502e;
+  --primary-text: #fbf6df;
+  --ok: #254d1a;
+  --busy: #1d4568;
+  --warn: #613b00;
+  --bad: #8a1a10;
+
+  background: var(--panel);
+  color: var(--text);
+}
+
+.table,
+.state,
+.markdown,
+.pipeline,
+.ledger,
+.quest {
+  border-radius: 3px;
+  box-shadow: inset 0 0 1.75rem rgb(96 98 42 / 28%), 0 0.25rem 0.75rem rgb(0 0 0 / 45%);
+}
+
 .muted {
   color: var(--muted);
 }
@@ -166,8 +181,16 @@ html {
   height: 100vh;
   padding: 1.25rem 0;
   overflow-y: auto;
-  background: var(--rail);
+  border-right: 3px solid #5a5630;
+  background: var(--rail) url('/foliage.svg') bottom center / 100% auto no-repeat;
   color: var(--rail-text);
+}
+
+/* Keeps the leaves from sitting behind the links in a short window. */
+@media (max-height: 48rem) {
+  .rail {
+    background-image: none;
+  }
 }
 
 .brand {
@@ -178,27 +201,15 @@ html {
 
 .brand b {
   display: block;
-  color: var(--rail-text);
-  font-size: 1.375rem;
+  color: var(--lamp);
+  font-size: 1.625rem;
   font-weight: 600;
 }
 
 .board-mark {
   display: block;
-  width: 4rem;
+  width: 7rem;
   margin-bottom: 0.75rem;
-}
-
-.board-mark .frame {
-  fill: var(--rail-muted);
-}
-
-.board-mark .note {
-  fill: var(--rail);
-}
-
-.board-mark .quest {
-  fill: var(--lamp);
 }
 
 .rail ul {
@@ -208,9 +219,12 @@ html {
 
 .rail nav a {
   display: block;
+  position: relative;
+  margin-right: 0.75rem;
   padding: 0.5rem 1.25rem;
-  border-left: 4px solid transparent;
+  border-radius: 0 3px 3px 0;
   color: var(--rail-text);
+  font-size: 1.0625rem;
   text-decoration: none;
 }
 
@@ -223,9 +237,27 @@ html {
 }
 
 .rail nav a.active {
-  border-left-color: var(--lamp);
-  color: var(--lamp);
+  background: #655916;
+  box-shadow: inset 0 1px #d8cd8c, inset 0 -1px #d8cd8c;
+  color: #fffae3;
   font-weight: 600;
+}
+
+.rail nav a.active::after {
+  position: absolute;
+  top: calc(50% - 0.5rem);
+  right: 0.75rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--wax);
+  border-radius: 2px;
+  background: var(--wax);
+  box-shadow: inset 0 0 0 2px var(--parchment);
+  content: '';
+}
+
+.rail nav a.active:focus-visible {
+  outline-color: #fffae3;
 }
 
 .menu-button {
@@ -237,6 +269,13 @@ main {
   max-width: 120rem;
   margin-inline: auto;
   padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
+  background: url('/valley.svg') top right / 100% 11rem no-repeat;
+}
+
+.page-header {
+  min-height: 9.5rem;
+  margin-bottom: 1.5rem;
+  align-content: flex-start;
 }
 
 main section {
@@ -254,6 +293,7 @@ main section {
 
 .page-header h1 {
   max-width: 48rem;
+  text-shadow: 0 0 0.25rem #13221a, 0 0 0.5rem #13221a;
 }
 
 .back {
@@ -313,8 +353,6 @@ main .report {
   gap: 1.5rem;
   margin-top: 0.75rem;
   padding: 1rem 0.75rem;
-  border-block: 1px solid var(--line);
-  background: var(--panel);
 }
 
 .line {
@@ -390,7 +428,14 @@ ol.line .station:not(:last-child)::after {
 .ledgers {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0 2.5rem;
+  gap: 1.5rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+
+main .ledger {
+  margin-top: 0;
+  padding: 1rem 1.25rem 1.25rem;
 }
 
 .ledger dl {
@@ -419,7 +464,6 @@ ol.line .station:not(:last-child)::after {
   width: 100%;
   margin-top: 0.5rem;
   border-collapse: collapse;
-  background: var(--panel);
 }
 
 .table th,
@@ -453,18 +497,99 @@ ol.line .station:not(:last-child)::after {
   font-variant-numeric: tabular-nums;
 }
 
-.table .col-fact {
-  min-width: 8rem;
+.quests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 2rem 1.5rem;
+  margin-top: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Windows contrast themes drop backgrounds and shadows. */
+@media (forced-colors: active) {
+  body,
+  main,
+  .rail {
+    background-image: none;
+  }
+
+  .table,
+  .state,
+  .markdown,
+  .pipeline,
+  .ledger,
+  .quest {
+    border: 1px solid;
+  }
+}
+
+.quest {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1.25rem 1rem 1rem;
+}
+
+/* The nail that holds the notice. */
+.quest::before {
+  position: absolute;
+  top: -0.375rem;
+  left: calc(50% - 0.5rem);
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #6b4a14;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 50%);
+  content: '';
 }
 
 .game-art {
   display: block;
   width: 100%;
-  max-width: 18rem;
   height: auto;
-  margin-bottom: 0.375rem;
-  border-radius: 3px;
+  margin-bottom: 0.75rem;
+  border: 2px solid #3f4426;
   background: var(--line);
+}
+
+.quest h2 {
+  font-size: 1.375rem;
+}
+
+.quest h2 a {
+  color: inherit;
+}
+
+.quest-release {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--link);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.quest dl {
+  margin: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.quest dl > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.quest dt {
+  color: var(--muted);
+}
+
+.quest .button {
+  align-self: end;
+  margin-top: auto;
 }
 
 .clamp {
@@ -675,14 +800,11 @@ dialog {
   max-height: calc(100dvh - 1.5rem);
   padding: 1.5rem;
   overflow-y: auto;
-  border: 1px solid var(--control-line);
-  border-top: 4px solid var(--lamp);
-  background: var(--panel);
-  color: var(--text);
+  border: 3px solid #3f4426;
 }
 
 dialog::backdrop {
-  background: rgb(6 16 18 / 65%);
+  background: rgb(12 7 4 / 72%);
 }
 
 dialog h2 {
@@ -704,8 +826,6 @@ dialog form > p {
 .state {
   margin-top: 1.25rem;
   padding: 1.5rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
 }
 
 .state > * + * {
@@ -726,7 +846,6 @@ dialog form > p {
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--line);
   border-left: 4px solid var(--warn);
-  background: var(--panel);
 }
 
 .notice-bad {
@@ -771,8 +890,6 @@ dialog form > p {
   max-width: 54rem;
   margin: 0.75rem 0 0;
   padding: 1.25rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
   font: 0.875rem/1.6 var(--mono);
   white-space: pre-wrap;
 }
@@ -894,8 +1011,12 @@ dialog form > p {
     text-align: left;
   }
 
-  .game-art {
-    max-width: 10rem;
+  main {
+    background-size: 100% 8rem;
+  }
+
+  .page-header {
+    min-height: 6.5rem;
   }
 
   .button-small {
@@ -926,7 +1047,7 @@ dialog form > p {
   }
 
   .board-mark {
-    width: 3rem;
+    width: 3.25rem;
     margin: 0;
   }
 
@@ -942,6 +1063,12 @@ dialog form > p {
     background: transparent;
     color: var(--rail-text);
     font: inherit;
+  }
+
+  .rail {
+    border-right: 0;
+    border-bottom: 3px solid #5a5630;
+    background-image: none;
   }
 
   .rail nav {
