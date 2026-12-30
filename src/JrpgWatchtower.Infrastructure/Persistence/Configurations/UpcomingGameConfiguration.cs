@@ -19,6 +19,8 @@ public class UpcomingGameConfiguration : IEntityTypeConfiguration<UpcomingGame>
         builder.Property(x => x.Summary).HasMaxLength(TextLength).IsRequired();
         builder.Property(x => x.ImageUrl).HasMaxLength(UrlLength);
         builder.Property(x => x.PartyQuote).HasMaxLength(TextLength);
+        builder.Property(x => x.PartySize).HasMaxLength(50);
+        builder.Property(x => x.RecruitCount).HasMaxLength(50);
         builder.Property(x => x.TownBuildingQuote).HasMaxLength(TextLength);
         builder.Property(x => x.Players).HasMaxLength(100).IsRequired();
     }

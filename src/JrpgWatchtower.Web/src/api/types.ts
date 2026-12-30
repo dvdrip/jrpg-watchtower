@@ -213,6 +213,9 @@ export interface ReleasedGame {
   combat: CombatStyle;
   hasParty: boolean;
   partyQuote: string | null;
+  partySize: string | null;
+  hasRecruiting: boolean;
+  recruitCount: string | null;
   hasTownBuilding: boolean;
   townBuildingQuote: string | null;
   players: string;
@@ -234,6 +237,9 @@ export interface UpcomingGame {
   combat: CombatStyle;
   hasParty: boolean;
   partyQuote: string | null;
+  partySize: string | null;
+  hasRecruiting: boolean;
+  recruitCount: string | null;
   hasTownBuilding: boolean;
   townBuildingQuote: string | null;
   players: string;

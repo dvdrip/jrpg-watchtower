@@ -105,13 +105,53 @@ public class GameplayFactsTests
         Assert.Equal(description, facts.PartyQuote);
     }
 
+    [Theory]
+    [InlineData("With 4 active and a total of 7 party members, that can be swapped anytime", "4 active, 7 total")]
+    [InlineData("Customize a full party of up to six heroes", "Up to 6")]
+    [InlineData("Join a party of eight, each with their own ambitions", "8")]
+    [InlineData("Battles that feature six party members divided in two teams", "6")]
+    [InlineData("Build a four-person party.", "4")]
+    [InlineData("Explore a living world with three AI companions, known as Pawns.", "You + 3")]
+    [InlineData("Choose your favorite protagonist and two companions from six different characters.", "You + 2")]
+    [InlineData("Follow eight highly customisable characters on a journey", "8 characters")]
+    [InlineData("You take control of four heroes, each with unique skills", "4 heroes")]
+    [InlineData("Choose from eight protagonists, and recruit over twenty allies to your party", null)]
+    [InlineData("Play as one of four heroes.", null)]
+    [InlineData("Dozens of original characters and story arcs", null)]
+    [InlineData("Over 300 years later, the heroes return.", null)]
+    [InlineData("Dangerous challenges await your party.", null)]
+    public void Read_FindsThePartySize(string description, string? expected) =>
+        Assert.Equal(expected, Read(description).PartySize);
+
+    [Fact]
+    public void Read_PrefersTheSurestPartySizeInAnySentence() =>
+        Assert.Equal("4", Read("Meet eight unique heroes. Fight with a party of four.").PartySize);
+
+    [Theory]
+    [InlineData("Choose from eight protagonists, and recruit over twenty allies to your party", true, "20+")]
+    [InlineData("Recruit up to 30 fighters.", true, "Up to 30")]
+    [InlineData("130 recruitable generals across ranks", true, "130")]
+    [InlineData("50+ recruitable characters", true, "50+")]
+    [InlineData("Recruit your heroes", true, null)]
+    [InlineData("Unique characters recruited from different eras.", true, null)]
+    [InlineData("You don't recruit companions here.", false, null)]
+    [InlineData("Join a party of eight", false, null)]
+    [InlineData("You are a fresh recruit in the royal army.", false, null)]
+    public void Read_FindsRecruiting(string description, bool expected, string? count)
+    {
+        var facts = Read(description);
+
+        Assert.Equal(expected, facts.HasRecruiting);
+        Assert.Equal(count, facts.RecruitCount);
+    }
+
     [Fact]
     public void Read_RemovesListMarkup() =>
         Assert.Equal("Recruit four heroes", Read("[list][*]Recruit four heroes[/*][*]Explore[/*][/list]").PartyQuote);
 
     [Fact]
     public void Read_LeavesWhatIsNotSaidUnstated() =>
-        Assert.Equal(new GameplayFacts(CombatStyle.NotStated, false, null, false, null), Read("A story."));
+        Assert.Equal(new GameplayFacts(CombatStyle.NotStated, false, null, null, false, null, false, null), Read("A story."));
 
     private static GameplayFacts Read(string description, string tags = "", string summary = "") =>
         GameplayFacts.Read(tags.Split(',').ToHashSet(), summary, description);
