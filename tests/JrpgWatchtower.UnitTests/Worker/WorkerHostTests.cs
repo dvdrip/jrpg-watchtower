@@ -35,7 +35,7 @@ public class WorkerHostTests
 
         WorkerHost.RegisterRecurringJobs(services);
 
-        Assert.Equal(["news-processing", "rss-discovery", "substack-publishing", "upcoming-games"], manager.JobIds.Order());
+        Assert.Equal(["news-processing", "released-games", "rss-discovery", "substack-publishing", "upcoming-games"], manager.JobIds.Order());
     }
 
     private sealed class RecordingJobManager : IRecurringJobManager

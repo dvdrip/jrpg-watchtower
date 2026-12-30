@@ -450,6 +450,12 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsHidden")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsReleased")
+                        .HasColumnType("bit");
+
+                    b.Property<double?>("Match")
+                        .HasColumnType("float");
+
                     b.Property<string>("PartyQuote")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -472,6 +478,12 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.Property<int>("ReleasePrecision")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReviewCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReviewPercent")
                         .HasColumnType("int");
 
                     b.Property<int>("SteamAppId")

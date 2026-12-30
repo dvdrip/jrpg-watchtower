@@ -8,6 +8,7 @@ import type {
   NewsSource,
   Paged,
   Publication,
+  ReleasedGame,
   UpcomingGame,
   WatchlistEntry,
 } from '../api/types.ts';
@@ -124,6 +125,27 @@ export const newsDetail: NewsDetail = {
   },
   articleId: 'article-1',
   jobs: [job],
+};
+
+export const releasedGame: ReleasedGame = {
+  id: 'released-1',
+  steamAppId: 2679460,
+  title: 'Metaphor: ReFantazio',
+  summary: 'Control your destiny.',
+  imageUrl: null,
+  releaseDate: '2024-10-11',
+  isRecent: false,
+  isWishlisted: false,
+  reviewPercent: 89,
+  reviewCount: 26178,
+  isEarlyAccess: false,
+  combat: 'TurnBased',
+  hasParty: true,
+  partyQuote: null,
+  hasTownBuilding: false,
+  townBuildingQuote: null,
+  players: 'Single-player',
+  isHidden: false,
 };
 
 export const upcomingGame: UpcomingGame = {

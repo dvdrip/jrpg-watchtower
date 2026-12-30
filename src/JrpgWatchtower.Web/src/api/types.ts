@@ -198,6 +198,27 @@ export type ReleasePrecision = 'Unknown' | 'Year' | 'Quarter' | 'Month' | 'Day';
 
 export type CombatStyle = 'NotStated' | 'TurnBased' | 'TacticalTurnBased' | 'Action' | 'TurnBasedAndAction';
 
+export interface ReleasedGame {
+  id: string;
+  steamAppId: number;
+  title: string;
+  summary: string;
+  imageUrl: string | null;
+  releaseDate: string;
+  isRecent: boolean;
+  isWishlisted: boolean;
+  reviewPercent: number | null;
+  reviewCount: number | null;
+  isEarlyAccess: boolean;
+  combat: CombatStyle;
+  hasParty: boolean;
+  partyQuote: string | null;
+  hasTownBuilding: boolean;
+  townBuildingQuote: string | null;
+  players: string;
+  isHidden: boolean;
+}
+
 export interface UpcomingGame {
   id: string;
   steamAppId: number;

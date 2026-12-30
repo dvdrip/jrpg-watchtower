@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace JrpgWatchtower.Infrastructure.Steam;
 
@@ -12,9 +14,15 @@ public sealed class SteamOptions
     public string? WishlistId { get; set; }
 }
 
-public sealed class SteamStoreClient(HttpClient httpClient)
+public sealed partial class SteamStoreClient(HttpClient httpClient)
 {
     private const int BatchSize = 50;
+    private const int SearchPages = 3;
+    private const int SearchPageSize = 100;
+    private const int MaxReviewPages = 20;
+
+    // Most relevant first.
+    private const int SearchSort = 12;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
@@ -50,6 +58,7 @@ public sealed class SteamStoreClient(HttpClient httpClient)
                     include_release = true,
                     include_basic_info = true,
                     include_assets = true,
+                    include_reviews = true,
                     include_tag_count = 20,
                     include_full_description = true
                 }
@@ -62,6 +71,72 @@ public sealed class SteamStoreClient(HttpClient httpClient)
 
         return items;
     }
+
+    // Steam has no API for someone's reviews, so this reads the public profile page. The value says whether they liked the game.
+    public async Task<IReadOnlyDictionary<int, bool>> GetReviewsAsync(string steamId, CancellationToken cancellationToken)
+    {
+        var reviews = new Dictionary<int, bool>();
+        for (var page = 1; page <= MaxReviewPages; page++)
+        {
+            var html = await httpClient.GetStringAsync(
+                $"https://steamcommunity.com/profiles/{Uri.EscapeDataString(steamId)}/recommended/?p={page}",
+                cancellationToken);
+            var before = reviews.Count;
+            foreach (var box in html.Split("class=\"review_box\"").Skip(1))
+            {
+                if (AppLink().Match(box) is { Success: true } link && int.TryParse(link.Groups[1].ValueSpan, out var id))
+                {
+                    reviews.TryAdd(id, box.Contains("icon_thumbsUp", StringComparison.Ordinal));
+                }
+            }
+
+            if (reviews.Count == before)
+            {
+                break;
+            }
+        }
+
+        return reviews;
+    }
+
+    public async Task<IReadOnlyList<SteamStoreItem>> SearchReleasedAsync(int tagId, CancellationToken cancellationToken)
+    {
+        var items = new List<SteamStoreItem>();
+        for (var page = 0; page < SearchPages; page++)
+        {
+            var input = JsonSerializer.Serialize(new
+            {
+                query = new
+                {
+                    start = page * SearchPageSize,
+                    count = SearchPageSize,
+                    sort = SearchSort,
+                    filters = new
+                    {
+                        released_only = true,
+                        type_filters = new { include_games = true },
+                        tagids_must_match = new[] { new { tagids = new[] { tagId.ToString(CultureInfo.InvariantCulture) } } }
+                    }
+                },
+                context = new { language = "english", country_code = "US" },
+                data_request = new { include_release = true, include_reviews = true, include_tag_count = 20 }
+            });
+            var body = await GetAsync<Envelope<ItemsResponse>>(
+                $"https://api.steampowered.com/IStoreQueryService/Query/v1/?input_json={Uri.EscapeDataString(input)}",
+                cancellationToken);
+            var found = body.Response?.StoreItems ?? [];
+            items.AddRange(found.Where(item => item.Success == 1 && item.Name is not null));
+            if (found.Count < SearchPageSize)
+            {
+                break;
+            }
+        }
+
+        return items;
+    }
+
+    [GeneratedRegex(@"/app/(\d+)")]
+    private static partial Regex AppLink();
 
     private async Task<T> GetAsync<T>(string url, CancellationToken cancellationToken) =>
         await httpClient.GetFromJsonAsync<T>(url, Json, cancellationToken)
@@ -88,7 +163,12 @@ public sealed record SteamStoreItem(
     List<SteamTag>? Tags,
     SteamCategories? Categories,
     SteamAssets? Assets,
+    SteamReviews? Reviews,
     string? FullDescriptionBbcode);
+
+public sealed record SteamReviews(SteamReviewSummary? SummaryFiltered);
+
+public sealed record SteamReviewSummary(int ReviewCount, int PercentPositive);
 
 public sealed record SteamAssets(string? AssetUrlFormat, string? Header);
 

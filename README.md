@@ -106,6 +106,8 @@ The dashboard's Coming soon page lists the unreleased RPGs on a Steam wishlist: 
 
 The worker updates the list every hour, without AI or a Steam key. Hide the games you don't care about; they stay hidden after an update. The game art loads from Steam. The answers come from each game's store page and player tags, so a game that doesn't mention something shows "Not stated".
 
+Two more pages cover games that are out. Just released has wishlisted RPGs and good matches from the last 90 days. Already out has older ones you may have missed. The worker looks for both every six hours. It compares player tags with the RPGs you wishlisted or recommended in a public Steam review, and keeps the ones other players reviewed well. Games you already wishlisted, reviewed or hid are left out of the suggestions.
+
 ## AI configuration
 
 The worker needs an AI to write articles. Without one, stories stay queued. Settings go in the worker's `appsettings.json` or in the environment, where `LocalAi:Model` is written `LocalAi__Model`. Keep keys in the environment.
