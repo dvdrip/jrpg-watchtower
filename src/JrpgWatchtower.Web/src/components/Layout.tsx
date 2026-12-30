@@ -14,12 +14,37 @@ const NAV = [
   { to: '/jobs', label: 'Jobs' },
 ];
 
+function Lantern({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <path stroke="#8b8478" strokeWidth="2" d="M0 7v17" />
+      <path fill="#b5321f" stroke="#5a130b" strokeWidth="1.5" d="M-7 28h14c6 7 6 17 0 24H-7c-6-7-6-17 0-24z" />
+      <path fill="#f3c96a" d="M-4 31h8c3 5 3 13 0 18h-8c-3-5-3-13 0-18z" />
+      <path fill="none" stroke="#8c2416" strokeWidth="1" d="M-10 34h20M-11 40h22M-10 46h20" />
+      <path fill="#3b2412" d="M-6 24H6v4H-6zM-6 52H6v3H-6z" />
+      <path stroke="#dda63f" strokeWidth="2" d="M0 55v10" />
+    </g>
+  );
+}
+
 function BoardMark() {
   return (
-    <svg className="board-mark" viewBox="0 0 48 40" aria-hidden="true">
-      <path className="frame" d="M24 0 46 8v3H2V8zM6 11h3v29H6zM39 11h3v29h-3zM4 13h40v20H4z" />
-      <path className="note" d="M8 16h9v11H8zM31 16h9v8h-9z" />
-      <path className="quest" d="M19.5 16h9v14h-9z" />
+    <svg className="board-mark" viewBox="-28 0 152 104" aria-hidden="true">
+      <path fill="none" stroke="#8b8478" strokeWidth="4" strokeLinecap="round" d="M-24 6h144" />
+      <path fill="none" stroke="#8b8478" strokeWidth="2.5" d="M22 7v23M74 7v23" />
+      <path fill="#2f5c34" stroke="#14261a" strokeWidth="3" strokeLinejoin="round" d="M14 30h68v36c0 16-16 26-34 34C30 92 14 82 14 66z"/>
+      <path fill="none" stroke="#234827" strokeWidth="2" d="M31 32v55M48 32v64M65 32v55"/>
+      <path fill="none" stroke="#dda63f" strokeWidth="3" strokeLinejoin="round" d="M19 35h58v30c0 13-13 21-29 28-16-7-29-15-29-28z"/>
+      <path fill="#f0e2bf" stroke="#7a6136" strokeWidth="1.5" strokeLinejoin="round" d="m31 43 35-2 1 35-6 5-29 1z"/>
+      <path stroke="#7a6136" strokeWidth="2" d="M37 66h12M37 72h9"/>
+      <path fill="#97271b" d="M54 67h9v9h-9z"/>
+      <path stroke="#f0e2bf" strokeWidth="1.5" d="M56 70h5M58.500 70v4"/>
+      <path fill="#dfe3e2" stroke="#3b4245" strokeWidth="1.5" strokeLinejoin="round" d="M45.500 36h6v21l-3 7-3-7z"/>
+      <path fill="#dda63f" stroke="#5a3c0c" strokeWidth="1.500" strokeLinejoin="round" d="M37 32h23v5H37z"/>
+      <path fill="#97271b" stroke="#4d120b" strokeWidth="1.500" d="M45.500 18h6v14h-6z"/>
+      <circle cx="48.500" cy="16" r="4" fill="#dda63f" stroke="#5a3c0c" strokeWidth="1.500"/>
+      <Lantern x={-12} />
+      <Lantern x={108} />
     </svg>
   );
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useId } from 'react';
 import { upcomingGamesQuery, useHideUpcomingGame } from '../api/queries.ts';
 import type { CombatStyle, UpcomingGame } from '../api/types.ts';
-import { DataTable, type Column } from '../components/DataTable.tsx';
 import { FilterCheckbox, FilterSelect } from '../components/Filters.tsx';
 import { EmptyState, Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
@@ -54,44 +54,74 @@ function Feature({ present, label, quote }: { present: boolean; label: string; q
   );
 }
 
-const COLUMNS: Column<UpcomingGame>[] = [
-  {
-    header: 'Game',
-    className: 'col-wide',
-    cell: (game) => (
-      <>
-        {game.imageUrl && (
-          <img className="game-art" src={game.imageUrl} alt="" width={460} height={215} loading="lazy" referrerPolicy="no-referrer" />
-        )}
-        <a href={`https://store.steampowered.com/app/${game.steamAppId}`} target="_blank" rel="noopener noreferrer">
-          {game.title}
-          <span className="visually-hidden"> (opens Steam in a new tab)</span>
-        </a>
-        {game.summary && <p className="sub clamp">{game.summary}</p>}
-      </>
-    ),
-  },
-  { header: 'Release', className: 'col-fact', cell: (game) => <Release game={game} /> },
-  {
-    header: 'Combat',
-    className: 'col-fact',
-    cell: (game) =>
-      game.combat === 'NotStated' ? <span className="muted">Not stated</span> : combatLabel(game.combat),
-  },
-  {
-    header: 'Party and characters',
-    className: 'col-wide',
-    cell: (game) => <Feature present={game.hasParty} label="Party" quote={game.partyQuote} />,
-  },
-  {
-    header: 'Town building',
-    className: 'col-wide',
-    cell: (game) => <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />,
-  },
-  { header: 'Players', className: 'col-fact', cell: (game) => game.players || <span className="muted">Not stated</span> },
-];
+interface QuestProps {
+  game: UpcomingGame;
+  busy: boolean;
+  failed: boolean;
+  onHide: () => void;
+}
 
 const hideButtonId = (game: UpcomingGame) => `hide-${game.id}`;
+
+function Quest({ game, busy, failed, onHide }: QuestProps) {
+  const titleId = useId();
+  return (
+    <article className="quest" aria-labelledby={titleId}>
+      {game.imageUrl && (
+        <img className="game-art" src={game.imageUrl} alt="" width={460} height={215} loading="lazy" referrerPolicy="no-referrer" />
+      )}
+      <h2>
+        <a href={`https://store.steampowered.com/app/${game.steamAppId}`} target="_blank" rel="noopener noreferrer">
+          <span id={titleId}>{game.title}</span>
+          <span className="visually-hidden"> (opens Steam in a new tab)</span>
+        </a>
+      </h2>
+      <div className="quest-release">
+        <Release game={game} />
+      </div>
+      {game.summary && <p className="sub clamp">{game.summary}</p>}
+      <dl>
+        <div>
+          <dt>Combat</dt>
+          <dd>
+            {game.combat === 'NotStated' ? <span className="muted">Not stated</span> : combatLabel(game.combat)}
+          </dd>
+        </div>
+        <div>
+          <dt>Party and characters</dt>
+          <dd>
+            <Feature present={game.hasParty} label="Yes" quote={game.partyQuote} />
+          </dd>
+        </div>
+        <div>
+          <dt>Town building</dt>
+          <dd>
+            <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />
+          </dd>
+        </div>
+        <div>
+          <dt>Players</dt>
+          <dd>{game.players || <span className="muted">Not stated</span>}</dd>
+        </div>
+      </dl>
+      <button
+        type="button"
+        id={hideButtonId(game)}
+        className="button button-small"
+        aria-label={`${game.isHidden ? 'Show' : 'Hide'} ${game.title}`}
+        aria-disabled={busy}
+        onClick={onHide}
+      >
+        {game.isHidden ? 'Show' : 'Hide'}
+      </button>
+      {failed && (
+        <p className="field-error" role="alert">
+          Couldn't {game.isHidden ? 'show' : 'hide'} {game.title}. Try again.
+        </p>
+      )}
+    </article>
+  );
+}
 
 export function ComingSoonPage() {
   const query = useQuery(upcomingGamesQuery());
@@ -112,31 +142,6 @@ export function ComingSoonPage() {
       },
     );
   };
-  const columnsFor = (shown: UpcomingGame[]): Column<UpcomingGame>[] => [
-    ...COLUMNS,
-    {
-      header: 'Actions',
-      cell: (game) => (
-        <>
-          <button
-            type="button"
-            id={hideButtonId(game)}
-            className="button button-small"
-            aria-label={`${game.isHidden ? 'Show' : 'Hide'} ${game.title}`}
-            aria-disabled={hide.isPending}
-            onClick={() => toggleHidden(game, shown)}
-          >
-            {game.isHidden ? 'Show' : 'Hide'}
-          </button>
-          {hide.isError && hide.variables.id === game.id && (
-            <p className="field-error" role="alert">
-              Couldn't {game.isHidden ? 'show' : 'hide'} {game.title}. Try again.
-            </p>
-          )}
-        </>
-      ),
-    },
-  ];
   const { filters, setFilters } = useListParams(FILTERS);
 
   return (
@@ -195,7 +200,18 @@ export function ComingSoonPage() {
               {shown.length === 0 ? (
                 <EmptyState title={emptyTitle} />
               ) : (
-                <DataTable caption="Upcoming games" columns={columnsFor(shown)} rows={shown} rowKey={(game) => game.id} />
+                <ul className="quests">
+                  {shown.map((game) => (
+                    <li key={game.id}>
+                      <Quest
+                        game={game}
+                        busy={hide.isPending}
+                        failed={hide.isError && hide.variables.id === game.id}
+                        onHide={() => toggleHidden(game, shown)}
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
             </>
           );
