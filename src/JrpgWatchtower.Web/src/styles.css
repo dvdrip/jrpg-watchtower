@@ -600,8 +600,26 @@ main .ledger {
   grid-row: 10;
 }
 
-.quest-text p + p {
+.quest-text summary {
+  width: fit-content;
+  padding: 0.25rem 0;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.quest-text p {
   margin-top: 0.5rem;
+}
+
+.text-button {
+  margin: -0.25rem 0;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .quest .button {

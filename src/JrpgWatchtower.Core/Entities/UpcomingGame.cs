@@ -23,9 +23,12 @@ public class UpcomingGame
     public bool HasParty { get; set; }
     public string? PartyQuote { get; set; }
     public string? PartySize { get; set; }
-    public bool HasRecruiting { get; set; }
+
+    // False only when someone checked. Null when nothing says.
+    public bool? HasRecruiting { get; set; }
     public string? RecruitCount { get; set; }
-    public bool HasTownBuilding { get; set; }
+    public bool IsRecruitCountSpoiler { get; set; }
+    public bool? HasTownBuilding { get; set; }
     public string? TownBuildingQuote { get; set; }
     public string Players { get; set; } = string.Empty;
 

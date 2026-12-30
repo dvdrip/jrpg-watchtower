@@ -214,9 +214,10 @@ export interface ReleasedGame {
   hasParty: boolean;
   partyQuote: string | null;
   partySize: string | null;
-  hasRecruiting: boolean;
+  hasRecruiting: boolean | null;
   recruitCount: string | null;
-  hasTownBuilding: boolean;
+  isRecruitCountSpoiler: boolean;
+  hasTownBuilding: boolean | null;
   townBuildingQuote: string | null;
   players: string;
   isHidden: boolean;
@@ -238,9 +239,10 @@ export interface UpcomingGame {
   hasParty: boolean;
   partyQuote: string | null;
   partySize: string | null;
-  hasRecruiting: boolean;
+  hasRecruiting: boolean | null;
   recruitCount: string | null;
-  hasTownBuilding: boolean;
+  isRecruitCountSpoiler: boolean;
+  hasTownBuilding: boolean | null;
   townBuildingQuote: string | null;
   players: string;
   isHidden: boolean;

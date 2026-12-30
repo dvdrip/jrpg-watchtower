@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useHideGame } from '../api/queries.ts';
 import type { CombatStyle, ReleasedGame, UpcomingGame } from '../api/types.ts';
 import { focusPageTitle } from '../lib/focus.ts';
@@ -26,15 +26,30 @@ const COMBAT_LABELS: Partial<Record<CombatStyle, string>> = {
 
 const combatLabel = (combat: CombatStyle) => COMBAT_LABELS[combat] ?? enumLabel(combat);
 
-function Feature({ present, quote }: { present: boolean; quote: string | null }) {
-  if (!present && !quote) return <span className="muted">Not stated</span>;
-  return present ? 'Yes' : 'See quote';
+function Feature({ present, quote }: { present: boolean | null; quote: string | null }) {
+  if (present !== null) return present ? 'Yes' : 'No';
+  return quote ? 'See description' : <span className="muted">Not stated</span>;
 }
 
 function partySize(game: BoardGame) {
   if (game.partySize) return game.partySize;
   if (game.hasParty) return 'Size not stated';
-  return <Feature present={false} quote={game.partyQuote} />;
+  return <Feature present={null} quote={game.partyQuote} />;
+}
+
+function Recruiting({ game }: { game: BoardGame }) {
+  const [open, setOpen] = useState(false);
+  if (!game.recruitCount) return <Feature present={game.hasRecruiting} quote={null} />;
+  const total = `${game.recruitCount} characters`;
+  if (!game.isRecruitCountSpoiler) return total;
+  return (
+    <>
+      <span role="status">{open ? total : 'Yes'}</span>{' '}
+      <button type="button" className="text-button" aria-label={`${open ? 'Hide' : 'Show'} total for ${game.title}`} onClick={() => setOpen(!open)}>
+        {open ? 'Hide' : 'Show total'}
+      </button>
+    </>
+  );
 }
 
 interface QuestProps<T extends BoardGame> {
@@ -76,7 +91,9 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
         </div>
         <div>
           <dt>Recruiting</dt>
-          <dd>{game.recruitCount ? `${game.recruitCount} characters` : <Feature present={game.hasRecruiting} quote={null} />}</dd>
+          <dd>
+            <Recruiting game={game} />
+          </dd>
         </div>
         <div>
           <dt>Town building</dt>
@@ -89,11 +106,17 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
           <dd>{game.players || <span className="muted">Not stated</span>}</dd>
         </div>
       </dl>
-      <div className="sub quest-text">
-        {game.summary && <p>{game.summary}</p>}
-        {game.partyQuote && <p>Party: “{game.partyQuote}”</p>}
-        {game.townBuildingQuote && <p>Town: “{game.townBuildingQuote}”</p>}
-      </div>
+      {(game.summary || game.partyQuote || game.townBuildingQuote) && (
+        // Closed at first: store text can give away story.
+        <details className="sub quest-text">
+          <summary>
+            Description<span className="visually-hidden"> of {game.title}</span>
+          </summary>
+          {game.summary && <p>{game.summary}</p>}
+          {game.partyQuote && <p>Party: “{game.partyQuote}”</p>}
+          {game.townBuildingQuote && <p>Town: “{game.townBuildingQuote}”</p>}
+        </details>
+      )}
       <button
         type="button"
         id={hideButtonId(game)}
