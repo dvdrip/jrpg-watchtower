@@ -23,6 +23,7 @@ import type {
   PublicationStatus,
   SourceCreate,
   SourceUpdate,
+  ReleasedGame,
   UpcomingGame,
   VerificationStatus,
   WatchlistCreate,
@@ -34,6 +35,7 @@ const SUMMARY_KEY: QueryKey = ['summary'];
 const WATCHLIST_KEY: QueryKey = ['watchlist'];
 const SOURCES_KEY: QueryKey = ['sources'];
 const UPCOMING_GAMES_KEY: QueryKey = ['upcoming-games'];
+const RELEASED_GAMES_KEY: QueryKey = ['released-games'];
 
 const idPath = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
 
@@ -54,6 +56,12 @@ export const upcomingGamesQuery = () =>
   queryOptions({
     queryKey: UPCOMING_GAMES_KEY,
     queryFn: ({ signal }) => request<UpcomingGame[]>('/upcoming-games', { signal }),
+  });
+
+export const releasedGamesQuery = () =>
+  queryOptions({
+    queryKey: RELEASED_GAMES_KEY,
+    queryFn: ({ signal }) => request<ReleasedGame[]>('/released-games', { signal }),
   });
 
 export const sourcesQuery = () =>
@@ -151,12 +159,16 @@ export function useRemoveWatchlistEntry() {
   });
 }
 
-export function useHideUpcomingGame() {
+export function useHideGame() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, isHidden }: { id: string; isHidden: boolean }) =>
       request<undefined>(`${idPath('/upcoming-games', id)}/hidden`, { method: 'PUT', body: { isHidden } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: UPCOMING_GAMES_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: UPCOMING_GAMES_KEY }),
+        client.invalidateQueries({ queryKey: RELEASED_GAMES_KEY }),
+      ]),
   });
 }
 

@@ -2,6 +2,7 @@ using JrpgWatchtower.Core.Enums;
 
 namespace JrpgWatchtower.Core.Entities;
 
+// A game to look forward to, or one that is already out.
 public class UpcomingGame
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -24,6 +25,13 @@ public class UpcomingGame
     public bool HasTownBuilding { get; set; }
     public string? TownBuildingQuote { get; set; }
     public string Players { get; set; } = string.Empty;
+
+    public bool IsReleased { get; set; }
+    public int? ReviewPercent { get; set; }
+    public int? ReviewCount { get; set; }
+
+    // How well a suggested game fits the wishlist and reviews. Empty for games on the wishlist itself.
+    public double? Match { get; set; }
 
     public bool IsHidden { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

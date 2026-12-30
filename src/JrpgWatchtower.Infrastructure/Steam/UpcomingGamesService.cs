@@ -1,9 +1,7 @@
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
 using JrpgWatchtower.Core.Entities;
-using JrpgWatchtower.Core.Enums;
 using JrpgWatchtower.Infrastructure.Persistence;
-using JrpgWatchtower.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,22 +15,12 @@ public sealed class UpcomingGamesService(
     TimeProvider timeProvider,
     ILogger<UpcomingGamesService> logger) : IUpcomingGamesService
 {
-    // Steam shows its dates in this time zone.
-    private static readonly TimeZoneInfo SteamTime = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
-
-    private const string ImageBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/";
-    private const int MultiplayerCategory = 1;
-    private const int DemoType = 1;
-    private const int MusicType = 11;
-    private static readonly string[] ExtraNames = ["Soundtrack", "Art Book", "Artbook"];
     private static readonly TimeSpan KeepUnconfirmed = TimeSpan.FromDays(7);
-
-    private static readonly (int Id, string Name)[] PlayerCategories =
-        [(2, "Single-player"), (38, "Online co-op"), (39, "Local co-op"), (36, "Online PvP"), (20, "MMO")];
 
     public async Task<IReadOnlyList<UpcomingGameDto>> ListAsync(CancellationToken cancellationToken = default) =>
         await dbContext.UpcomingGames
             .AsNoTracking()
+            .Where(game => !game.IsReleased)
             .OrderBy(game => game.ReleaseDate == null)
             .ThenBy(game => game.ReleaseDate)
             .ThenByDescending(game => game.ReleasePrecision)
@@ -84,18 +72,22 @@ public sealed class UpcomingGamesService(
         var saved = await dbContext.UpcomingGames.ToDictionaryAsync(game => game.SteamAppId, cancellationToken);
         var now = timeProvider.GetUtcNow();
 
-        foreach (var item in items)
+        var recent = SteamGame.RecentSince(now);
+        var removed = new List<Guid>();
+
+        foreach (var item in items.Where(item => item.Release is not null))
         {
-            var tags = (item.Tags ?? [])
-                .Select(tag => tagNames.GetValueOrDefault(tag.TagId))
-                .OfType<string>()
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var tags = SteamGame.ReadTags(item, tagNames);
             var game = saved.GetValueOrDefault(item.Appid);
-            if (item.Release is not { IsComingSoon: true })
+            if (!item.Release!.IsComingSoon && !(SteamGame.ReadReleaseDay(item.Release) >= recent))
             {
-                if (game is not null)
+                if (game is { IsHidden: true })
                 {
-                    dbContext.UpcomingGames.Remove(game);
+                    SteamGame.Update(game, item, tags, now);
+                }
+                else if (game is not null)
+                {
+                    removed.Add(game.Id);
                 }
 
                 continue;
@@ -103,109 +95,26 @@ public sealed class UpcomingGamesService(
 
             if (game is null)
             {
-                if (!IsRpg(tags) || IsExtra(item))
+                if (!SteamGame.IsRpg(tags) || SteamGame.IsExtra(item))
                 {
                     continue;
                 }
 
                 game = new UpcomingGame { SteamAppId = item.Appid, CreatedAt = now };
-                Update(game, item, tags, now, isNew: true);
                 dbContext.UpcomingGames.Add(game);
             }
-            else
-            {
-                Update(game, item, tags, now, isNew: false);
-            }
+
+            SteamGame.Update(game, item, tags, now);
+            // A wishlisted game no longer needs a reason to be listed.
+            game.Match = null;
         }
 
-        // Steam can stop answering for a game it took down, or only for a moment.
-        dbContext.UpcomingGames.RemoveRange(saved.Values.Where(game =>
-            !wishlist.Contains(game.SteamAppId) || now - game.UpdatedAt > KeepUnconfirmed));
+        // Steam can stop answering for a game it took down, or only for a moment. Matches belong to ReleasedGamesService.
+        removed.AddRange(saved.Values
+            .Where(game => game.Match is null &&
+                (!wishlist.Contains(game.SteamAppId) || now - game.UpdatedAt > KeepUnconfirmed))
+            .Select(game => game.Id));
         await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.UpcomingGames.DeleteVisibleAsync(removed, cancellationToken);
     }
-
-    private static bool IsRpg(HashSet<string> tags) =>
-        tags.Any(tag => tag.EndsWith("RPG", StringComparison.OrdinalIgnoreCase));
-
-    // Expansions stay: they are DLC too.
-    private static bool IsExtra(SteamStoreItem item) =>
-        item.Type is DemoType or MusicType ||
-        ExtraNames.Any(name => item.Name!.Contains(name, StringComparison.OrdinalIgnoreCase));
-
-    private static string ReadPlayers(List<int> ids)
-    {
-        var names = PlayerCategories.Where(category => ids.Contains(category.Id)).Select(category => category.Name).ToList();
-        if (ids.Contains(MultiplayerCategory) && !names.Exists(name => name != PlayerCategories[0].Name))
-        {
-            names.Add("Multiplayer");
-        }
-
-        return string.Join(", ", names);
-    }
-
-    private static string? ReadImageUrl(SteamAssets? assets)
-    {
-        if (string.IsNullOrEmpty(assets?.Header) || string.IsNullOrEmpty(assets.AssetUrlFormat))
-        {
-            return null;
-        }
-
-        var url = ImageBaseUrl + assets.AssetUrlFormat.Replace("${FILENAME}", assets.Header, StringComparison.Ordinal);
-        return url.Length <= UpcomingGameConfiguration.UrlLength ? url : null;
-    }
-
-    private static void Update(
-        UpcomingGame game,
-        SteamStoreItem item,
-        HashSet<string> tags,
-        DateTimeOffset now,
-        bool isNew)
-    {
-        var (date, precision) = ReadRelease(item.Release!);
-        if (!isNew && (game.ReleaseDate != date || game.ReleasePrecision != precision))
-        {
-            game.PreviousReleaseDate = game.ReleaseDate;
-            game.PreviousReleasePrecision = game.ReleasePrecision;
-            game.ReleaseChangedAt = now;
-        }
-
-        var summary = item.BasicInfo?.ShortDescription?.Trim() ?? string.Empty;
-        var facts = GameplayFacts.Read(tags, summary, item.FullDescriptionBbcode ?? string.Empty);
-        game.Title = Shorten(item.Name!.Trim(), UpcomingGameConfiguration.TitleLength);
-        game.Summary = Shorten(summary, UpcomingGameConfiguration.TextLength);
-        game.ImageUrl = ReadImageUrl(item.Assets);
-        game.ReleaseDate = date;
-        game.ReleasePrecision = precision;
-        game.IsEarlyAccess = item.Release!.IsEarlyAccess;
-        game.Combat = facts.Combat;
-        game.HasParty = facts.HasParty;
-        game.PartyQuote = facts.PartyQuote;
-        game.HasTownBuilding = facts.HasTownBuilding;
-        game.TownBuildingQuote = facts.TownBuildingQuote;
-        game.Players = ReadPlayers(item.Categories?.PlayerIds ?? []);
-        game.UpdatedAt = now;
-    }
-
-    private static (DateOnly? Date, ReleasePrecision Precision) ReadRelease(SteamRelease release)
-    {
-        var precision = release.ComingSoonDisplay switch
-        {
-            "date_full" => ReleasePrecision.Day,
-            "date_month" => ReleasePrecision.Month,
-            "date_quarter" => ReleasePrecision.Quarter,
-            "date_year" => ReleasePrecision.Year,
-            _ => ReleasePrecision.Unknown
-        };
-        if (precision == ReleasePrecision.Unknown || release.SteamReleaseDate is not > 0)
-        {
-            return (null, ReleasePrecision.Unknown);
-        }
-
-        var released = TimeZoneInfo.ConvertTime(
-            DateTimeOffset.FromUnixTimeSeconds(release.SteamReleaseDate.Value),
-            SteamTime);
-        return (DateOnly.FromDateTime(released.DateTime), precision);
-    }
-
-    private static string Shorten(string text, int length) => text.Length <= length ? text : text[..length];
 }
