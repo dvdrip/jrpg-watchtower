@@ -88,7 +88,7 @@ describe('Coming soon data', () => {
     expect(quest).toHaveTextContent('Turn-based');
     expect(quest).toHaveTextContent('“Recruit over twenty allies”');
     expect(quest).toHaveTextContent('Party4 active, 7 total');
-    expect(quest).toHaveTextContent('Recruiting20+');
+    expect(quest).toHaveTextContent('Recruiting20+ characters');
     expect(within(quest).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
     expect(quest.querySelector('img')).toHaveAttribute('src', data.upcomingGame.imageUrl);
     const other = screen.getByRole('article', { name: /The Witcher 4/ });

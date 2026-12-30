@@ -76,7 +76,7 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
         </div>
         <div>
           <dt>Recruiting</dt>
-          <dd>{game.recruitCount ?? <Feature present={game.hasRecruiting} quote={null} />}</dd>
+          <dd>{game.recruitCount ? `${game.recruitCount} characters` : <Feature present={game.hasRecruiting} quote={null} />}</dd>
         </div>
         <div>
           <dt>Town building</dt>

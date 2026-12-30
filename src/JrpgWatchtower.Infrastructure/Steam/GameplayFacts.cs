@@ -20,7 +20,7 @@ public sealed partial record GameplayFacts(
 
     // "twenty" or "20", with "up to" or "over" in front, or a plus behind.
     private const string Count =
-        @"(?<limit>(?:up to|over|more than|as many as) )?\b(?<count>[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|dozens|hundreds)\b(?<plus>\+)?";
+        @"(?<limit>(?:up to|over|more than|as many as) )?(?<![\d,.])\b(?<count>\d{1,3}(?:,\d{3})+|[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|dozens|hundreds)\b(?!,\d)(?<plus>\+)?";
 
     private static readonly string[] NumberWords =
         ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -47,21 +47,20 @@ public sealed partial record GameplayFacts(
             .OrderByDescending(item => item.Score)
             .Select(item => item.Sentence)
             .ToList();
+        var partySize = ReadPartySize(party);
         var townQuote = sentences.FirstOrDefault(TownRegex().IsMatch)
             ?? sentences.FirstOrDefault(TownBuildingRegex().IsMatch);
 
         return new GameplayFacts(
             ReadCombat(tags, summary, sentences),
-            tags.Contains("Party-Based RPG") || sentences.Any(sentence =>
+            tags.Contains("Party-Based RPG") || partySize is not null || sentences.Any(sentence =>
                 PartyRegex().IsMatch(sentence) ||
                 RecruitRegex().IsMatch(sentence) ||
                 RecruitCountRegex().IsMatch(sentence)),
             party.FirstOrDefault(),
-            ReadPartySize(party),
+            partySize,
             sentences.Any(sentence => RecruitingRegex().IsMatch(sentence)),
-            party.Select(sentence => RecruitCountRegex().Match(sentence)).FirstOrDefault(match => match.Success) is { } recruits
-                ? ReadCount(recruits)
-                : null,
+            Find(party, RecruitCountRegex()) is { } recruits ? ReadCount(recruits) : null,
             townQuote is not null || TownTags.Any(tags.Contains),
             townQuote);
     }
@@ -93,25 +92,26 @@ public sealed partial record GameplayFacts(
     // The surest wording wins, whichever sentence it is in.
     private static string? ReadPartySize(List<string> sentences)
     {
-        Match? Find(Regex regex) => sentences.Select(sentence => regex.Match(sentence)).FirstOrDefault(match => match.Success);
-
-        if (Find(ActivePartyRegex()) is { } active)
+        if (Find(sentences, ActivePartyRegex()) is { } active)
         {
             return $"{ReadNumber(active.Groups["active"].Value)} active, {ReadNumber(active.Groups["total"].Value)} total";
         }
 
-        if (Find(PartySizeRegex()) is { } size)
+        if (Find(sentences, PartySizeRegex()) is { } size)
         {
-            return ReadCount(size);
+            return $"{ReadCount(size)} members";
         }
 
-        if (Find(CompanionsRegex()) is { } companions)
+        if (Find(sentences, CompanionsRegex()) is { } companions)
         {
-            return $"You + {ReadCount(companions)}";
+            return $"You + {ReadCount(companions).Replace("Up to", "up to", StringComparison.Ordinal)}";
         }
 
-        return Find(NamedCountRegex()) is { } named ? $"{ReadCount(named)} {named.Groups["who"].Value.ToLowerInvariant()}" : null;
+        return Find(sentences, LedGroupRegex()) is { } led ? $"{ReadCount(led)} {led.Groups["who"].Value.ToLowerInvariant()}" : null;
     }
+
+    private static Match? Find(List<string> sentences, Regex regex) =>
+        sentences.Select(sentence => regex.Match(sentence)).FirstOrDefault(match => match.Success);
 
     private static string ReadCount(Match match)
     {
@@ -171,17 +171,17 @@ public sealed partial record GameplayFacts(
     private static partial Regex RecruitRegex();
 
     [GeneratedRegex(
-        Count + @" recruitable\b|\brecruit(?:ing)? " + Count,
+        Count + @" recruitable\b|\brecruit(?:ing)? " + Count + @"(?!-)",
         RegexOptions.IgnoreCase)]
     private static partial Regex RecruitCountRegex();
 
     [GeneratedRegex(
-        @"\brecruitable\b|\brecruit(?:s|ed|ing)?\b[^.!?,]{0,30}\b(?:characters?|heroes|companions?|allies|mercenaries|members|party|stars|fighters|warriors|adventurers)\b|\b(?:characters|heroes|companions|allies)\b[^.!?,]{0,10}\brecruited\b|\brecruit(?:ing)? " + Count,
+        @"\brecruitable\b|\brecruit(?:s|ed|ing)?\b[^.!?,]{0,30}\b(?:characters?|heroes|companions?|allies|mercenaries|members|party|stars|fighters|warriors|adventurers)\b|\b(?:characters|heroes|companions|allies)\b[^.!?,]{0,10}\brecruited\b|\brecruit(?:ing)? " + Count + @"(?!-)",
         RegexOptions.IgnoreCase)]
     private static partial Regex RecruitingRegex();
 
     [GeneratedRegex(
-        @"\b(?<active>[1-9]|two|three|four|five|six) active\b[^.!?]{0,20}?\b(?<total>[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty)\b[^.!?,]{0,10}\b(?:party members|characters|heroes|in total|total)\b",
+        @"\b(?<active>[1-9]|two|three|four|five|six) active\b(?! (?:skills?|abilit|spells?|quests?))[^.!?]{0,20}?\b(?<total>[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty)\b[^.!?,]{0,10}\b(?:party members|characters|heroes|in total|total)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex ActivePartyRegex();
 
@@ -190,14 +190,15 @@ public sealed partial record GameplayFacts(
         RegexOptions.IgnoreCase)]
     private static partial Regex PartySizeRegex();
 
-    [GeneratedRegex(@"\b(?:with|and) " + Count + @"(?: AI)? companions\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:with|and) (?<limit>up to )?(?<count>[1-9]|two|three|four|five|six|seven|eight)(?: AI)? companions\b", RegexOptions.IgnoreCase)]
     private static partial Regex CompanionsRegex();
 
-    // A choice between characters says nothing about how many travel together.
+    // Other counts are rosters or choices, such as "108 stars" or "one of eight heroes".
     [GeneratedRegex(
-        @"(?<!\b(?:from|one of|any of|between|recruit|recruiting)(?: the| over| up to| more than)? )" + Count + @"(?: (?!and\b|or\b|of\b)[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|stars|mercenaries)\b",
+        @"\b(?:control(?: of)?|lead|command|play|follow(?:ing)?|(?:team|squad|group) of) (?:the |a |an )?" + Count +
+        @"(?: (?!and\b|or\b|of\b)[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|mercenaries)\b",
         RegexOptions.IgnoreCase)]
-    private static partial Regex NamedCountRegex();
+    private static partial Regex LedGroupRegex();
 
     [GeneratedRegex(
         @"\bparty members?\b|\byour party\b|\b(?:your|his|her|their) companions\b",
