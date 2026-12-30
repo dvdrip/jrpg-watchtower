@@ -22,7 +22,7 @@ public class WorkerTests : PipelineTest
             var manager = host.Services.GetRequiredService<IRecurringJobManager>();
             using var connection = storage.GetConnection();
             var jobs = connection.GetRecurringJobs();
-            Assert.Equal(3, jobs.Count);
+            Assert.Equal(4, jobs.Count);
             foreach (var job in jobs)
             {
                 manager.Trigger(job.Id);
@@ -30,7 +30,7 @@ public class WorkerTests : PipelineTest
 
             var monitoring = storage.GetMonitoringApi();
             var deadline = DateTime.UtcNow.AddSeconds(60);
-            while (monitoring.SucceededListCount() < 3 &&
+            while (monitoring.SucceededListCount() < 4 &&
                    monitoring.FailedCount() == 0 &&
                    DateTime.UtcNow < deadline)
             {
@@ -38,7 +38,7 @@ public class WorkerTests : PipelineTest
             }
 
             Assert.Equal(0, monitoring.FailedCount());
-            Assert.Equal(3, monitoring.SucceededListCount());
+            Assert.Equal(4, monitoring.SucceededListCount());
         }
         finally
         {
@@ -73,7 +73,8 @@ public class WorkerTests : PipelineTest
         $"--ConnectionStrings:JrpgWatchtower={Database.ConnectionString}",
         "--Gemini:ApiKey=",
         "--OpenAI:ApiKey=",
-        "--Substack:NewPostUrl="
+        "--Substack:NewPostUrl=",
+        "--Steam:WishlistId="
     ]);
 
     private sealed class BlockingProcessor : IPublishingProcessor

@@ -23,6 +23,7 @@ import type {
   PublicationStatus,
   SourceCreate,
   SourceUpdate,
+  UpcomingGame,
   VerificationStatus,
   WatchlistCreate,
   WatchlistEntry,
@@ -46,6 +47,12 @@ export const watchlistQuery = () =>
   queryOptions({
     queryKey: WATCHLIST_KEY,
     queryFn: ({ signal }) => request<WatchlistEntry[]>('/watchlist', { signal }),
+  });
+
+export const upcomingGamesQuery = () =>
+  queryOptions({
+    queryKey: ['upcoming-games'],
+    queryFn: ({ signal }) => request<UpcomingGame[]>('/upcoming-games', { signal }),
   });
 
 export const sourcesQuery = () =>

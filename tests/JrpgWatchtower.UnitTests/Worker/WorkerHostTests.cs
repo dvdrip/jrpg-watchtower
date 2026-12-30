@@ -22,6 +22,7 @@ public class WorkerHostTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IRssDiscoveryService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<INewsProcessingService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IPublishingProcessor>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IUpcomingGamesService>());
     }
 
     [Fact]
@@ -34,7 +35,7 @@ public class WorkerHostTests
 
         WorkerHost.RegisterRecurringJobs(services);
 
-        Assert.Equal(["news-processing", "rss-discovery", "substack-publishing"], manager.JobIds.Order());
+        Assert.Equal(["news-processing", "rss-discovery", "substack-publishing", "upcoming-games"], manager.JobIds.Order());
     }
 
     private sealed class RecordingJobManager : IRecurringJobManager

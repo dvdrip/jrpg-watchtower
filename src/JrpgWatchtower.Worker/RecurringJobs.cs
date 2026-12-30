@@ -23,6 +23,10 @@ public sealed class RecurringJobs(
         RunExclusiveAsync("substack-publishing", () =>
             services.GetRequiredService<IPublishingProcessor>().ProcessPendingAsync(cancellationToken));
 
+    public Task RefreshUpcomingGamesAsync(CancellationToken cancellationToken) =>
+        RunExclusiveAsync("upcoming-games", () =>
+            services.GetRequiredService<IUpcomingGamesService>().RefreshAsync(cancellationToken));
+
     // The processors treat half-finished work as interrupted, so two runs must never overlap.
     private async Task RunExclusiveAsync(string jobName, Func<Task> run)
     {

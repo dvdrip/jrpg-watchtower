@@ -68,6 +68,7 @@ public sealed class ApiFixture : WebApplicationFactory<NewsController>, IAsyncLi
         await db.WatchlistEntries.ExecuteDeleteAsync();
         await db.Games.ExecuteDeleteAsync();
         await db.Franchises.ExecuteDeleteAsync();
+        await db.UpcomingGames.ExecuteDeleteAsync();
     });
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

@@ -193,3 +193,27 @@ export interface ArticleDetail extends ArticleListItem {
   bodyMarkdown: string;
   publications: Publication[];
 }
+
+export type ReleasePrecision = 'Unknown' | 'Year' | 'Quarter' | 'Month' | 'Day';
+
+export const COMBAT_STYLES = ['TurnBased', 'TacticalTurnBased', 'Action', 'TurnBasedAndAction', 'NotStated'] as const;
+export type CombatStyle = (typeof COMBAT_STYLES)[number];
+
+export interface UpcomingGame {
+  id: string;
+  steamAppId: number;
+  title: string;
+  summary: string;
+  releaseDate: string | null;
+  releasePrecision: ReleasePrecision;
+  previousReleaseDate: string | null;
+  previousReleasePrecision: ReleasePrecision;
+  releaseChangedAt: string | null;
+  isEarlyAccess: boolean;
+  combat: CombatStyle;
+  hasParty: boolean;
+  partyQuote: string | null;
+  hasTownBuilding: boolean;
+  townBuildingQuote: string | null;
+  players: string;
+}
