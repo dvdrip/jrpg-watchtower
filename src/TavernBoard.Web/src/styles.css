@@ -171,7 +171,12 @@ html {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
   min-height: 100vh;
-  background: url('/art/forest.png') top left repeat-x;
+  background: url('/art/forest.png') 0 -48px repeat-x;
+}
+
+/* Keeps the small back link on the plain treetops. */
+.shell:has(.back) {
+  background-position-y: 0;
 }
 
 .skip-link {
@@ -277,7 +282,7 @@ main {
   max-width: 120rem;
   margin-inline: auto;
   padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
-  background: url('/art/cottage.png') right 12rem top 1.75rem no-repeat;
+  background: url('/art/cottage.png') right 12rem top -20px no-repeat;
 }
 
 /* Long titles on detail pages would run over the cottage. */
@@ -286,9 +291,9 @@ main:has(.back) {
 }
 
 .page-header {
-  min-height: 9.5rem;
-  margin-bottom: 1.5rem;
-  align-content: flex-start;
+  min-height: 6.5rem;
+  margin-bottom: 1.25rem;
+  align-content: flex-end;
 }
 
 main section {
@@ -513,11 +518,11 @@ main .ledger {
   list-style: none;
 }
 
-/* Cards side by side share these 10 rows, so their details line up. */
+/* Cards side by side share these 9 rows, so their details line up. */
 .quests > li,
 .quest {
   display: grid;
-  grid-row: span 10;
+  grid-row: span 9;
   grid-template-rows: subgrid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -578,7 +583,7 @@ main .ledger {
 
 .quest dl {
   display: grid;
-  grid-row: 5 / span 5;
+  grid-row: 5 / span 4;
   grid-template-rows: subgrid;
   margin-bottom: 0.75rem;
   border-top: 1px solid var(--line);
@@ -597,7 +602,7 @@ main .ledger {
 }
 
 .quest-text {
-  grid-row: 10;
+  grid-row: 9;
 }
 
 .quest-text summary {
@@ -1040,10 +1045,6 @@ dialog form > p {
     text-align: left;
   }
 
-  .page-header {
-    min-height: 9rem;
-  }
-
   .button-small {
     padding-block: 0.3125rem;
   }
@@ -1057,7 +1058,11 @@ dialog form > p {
 
   main,
   main:has(.back) {
-    background: url('/art/forest.png') top left repeat-x;
+    background: url('/art/forest.png') 0 -48px repeat-x;
+  }
+
+  main:has(.back) {
+    background-position-y: 0;
   }
 
   .rail {
