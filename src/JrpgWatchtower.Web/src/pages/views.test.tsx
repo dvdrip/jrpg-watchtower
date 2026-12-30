@@ -74,6 +74,9 @@ describe('Coming soon data', () => {
     combat: 'Action',
     hasParty: false,
     partyQuote: null,
+    partySize: null,
+    hasRecruiting: false,
+    recruitCount: null,
   };
 
   it('shows when a game is out and how it plays', async () => {
@@ -84,12 +87,14 @@ describe('Coming soon data', () => {
     expect(quest).toHaveTextContent('Was 2027, changed 2 hours ago');
     expect(quest).toHaveTextContent('Turn-based');
     expect(quest).toHaveTextContent('“Recruit over twenty allies”');
+    expect(quest).toHaveTextContent('Party4 active, 7 total');
+    expect(quest).toHaveTextContent('Recruiting20+ characters');
     expect(within(quest).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
     expect(quest.querySelector('img')).toHaveAttribute('src', data.upcomingGame.imageUrl);
     const other = screen.getByRole('article', { name: /The Witcher 4/ });
     expect(other.querySelector('img')).toBeNull();
     expect(other).toHaveTextContent('No date yet');
-    expect(within(other).getAllByText('Not stated')).toHaveLength(2);
+    expect(within(other).getAllByText('Not stated')).toHaveLength(3);
   });
 
   it('keeps tactical and mixed games under the wider combat filters', async () => {

@@ -513,11 +513,11 @@ main .ledger {
   list-style: none;
 }
 
-/* Cards side by side share these 9 rows, so their details line up. */
+/* Cards side by side share these 10 rows, so their details line up. */
 .quests > li,
 .quest {
   display: grid;
-  grid-row: span 9;
+  grid-row: span 10;
   grid-template-rows: subgrid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -578,7 +578,7 @@ main .ledger {
 
 .quest dl {
   display: grid;
-  grid-row: 5 / span 4;
+  grid-row: 5 / span 5;
   grid-template-rows: subgrid;
   margin-bottom: 0.75rem;
   border-top: 1px solid var(--line);
@@ -597,7 +597,7 @@ main .ledger {
 }
 
 .quest-text {
-  grid-row: 9;
+  grid-row: 10;
 }
 
 .quest-text p + p {
