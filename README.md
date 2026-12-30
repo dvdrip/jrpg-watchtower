@@ -210,6 +210,6 @@ The publish flow has not been tested against a live Substack account.
 
 ## License
 
-The code is under the [MIT License](LICENSE). The DotGothic16 font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/DotGothic16-LICENSE.txt).
+The code is under the [MIT License](LICENSE). The Alegreya font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/Alegreya-LICENSE.txt).
 
 The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0).

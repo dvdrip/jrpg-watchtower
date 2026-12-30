@@ -1,6 +1,8 @@
 @font-face {
-  font-family: 'DotGothic16';
-  src: url('/fonts/dotgothic16-latin-400-normal.woff2') format('woff2');
+  font-family: 'Alegreya';
+  src: url('/fonts/alegreya-latin-400-normal.woff2') format('woff2');
+  /* Its letters are small for their size. */
+  size-adjust: 110%;
   font-display: swap;
 }
 
@@ -36,7 +38,7 @@
   --bad: #ffa28c;
 
   --parchment: #e0d8b2;
-  --font: 'DotGothic16', 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
+  --font: 'Alegreya', Georgia, 'Times New Roman', serif;
 }
 
 *,
@@ -50,7 +52,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 1rem/1.5 var(--font);
-  /* The font has one weight, and a faked bold blurs it. */
+  font-variant-numeric: lining-nums;
+  /* Only the regular font is loaded, and headings and labels look best in it. */
   font-synthesis: none;
   overflow-wrap: anywhere;
 }
@@ -416,7 +419,7 @@ ol.line .station:not(:last-child)::after {
   height: 2.25rem;
   color: var(--muted);
   font: 1.375rem/2.25rem var(--font);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .lit .station-count {
@@ -478,7 +481,7 @@ main .ledger {
 
 .ledger dd {
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .table {
@@ -510,7 +513,7 @@ main .ledger {
 
 .table .col-number {
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .quests {
@@ -652,7 +655,7 @@ main .ledger {
 }
 
 .time {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .time .muted {
@@ -672,6 +675,7 @@ main .ledger {
 .error-text {
   max-width: 40rem;
   font: 1rem/1.45 var(--font);
+  font-variant-numeric: lining-nums;
   white-space: pre-wrap;
 }
 
@@ -924,12 +928,14 @@ dialog form > p {
   white-space: pre-wrap;
 }
 
-/* The pixel font is tiring in long text, so articles use a book font. */
 .markdown {
   max-width: 46rem;
   margin: 0.75rem 0 0;
   padding: clamp(1.25rem, 4vw, 2rem);
-  font: 1.1875rem/1.65 Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: 1.1875rem;
+  line-height: 1.65;
+  /* Articles can have bold and italic words. */
+  font-synthesis: weight style;
 }
 
 .markdown > * + * {
@@ -937,6 +943,7 @@ dialog form > p {
 }
 
 .markdown h3 {
+  font-weight: 400;
   font-size: 1.375rem;
 }
 
