@@ -446,7 +446,6 @@ ol.line .station:not(:last-child)::after {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 1.5rem;
-  align-items: start;
   margin-top: 2rem;
 }
 
@@ -470,6 +469,11 @@ main .ledger {
 
 .ledger a {
   color: inherit;
+}
+
+/* Keeps rows with an icon as tall as rows without one. */
+.ledger .status {
+  vertical-align: top;
 }
 
 .ledger dd {
