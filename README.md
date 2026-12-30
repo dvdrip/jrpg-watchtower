@@ -108,7 +108,7 @@ The worker updates the list every hour, without AI or a Steam key. Hide the game
 
 Two more pages cover games that are out. Just released has wishlisted RPGs and good matches from the last 90 days. Already out has older ones you may have missed. The worker looks for both every six hours. It compares player tags with the RPGs you wishlisted or recommended in a public Steam review, and keeps the ones other players reviewed well. Games you already wishlisted, reviewed or hid are left out of the suggestions.
 
-To leave out games you own too, create a free [Steam Web API key](https://steamcommunity.com/dev/apikey) and set it as the `Steam__ApiKey` environment variable for the worker. Keep it out of files you commit. Without a key, everything else works the same.
+To leave out games you own too, create a free [Steam Web API key](https://steamcommunity.com/dev/apikey) and set it as the `Steam__ApiKey` environment variable for the worker. Keep it out of files you commit. If Steam refuses the key or hides the library, the suggestions stop updating and the worker logs a warning. Without a key, everything else works the same.
 
 ## AI configuration
 

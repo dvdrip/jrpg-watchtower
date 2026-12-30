@@ -81,7 +81,7 @@ public sealed class ReleasedGamesService(
             owned = await steam.GetOwnedGamesAsync(steamId, options.Value.ApiKey.Trim(), cancellationToken);
             if (owned is null)
             {
-                logger.LogWarning("Steam did not share the list of owned games. Released games were not updated.");
+                logger.LogWarning("Steam refused Steam:ApiKey or hides the list of owned games. Released games were not updated.");
                 return;
             }
         }
