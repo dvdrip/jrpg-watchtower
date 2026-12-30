@@ -33,9 +33,9 @@ jobs:
           docker run -d --name sql -p 1433:1433 \
             -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$password" \
             mcr.microsoft.com/mssql/server:2022-latest
-          echo "JRPG_TEST_CONNECTION=Server=localhost,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "TAVERN_TEST_CONNECTION=Server=localhost,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
       # Builds every project. `dotnet test` alone skips projects no test refers to.
-      - run: dotnet build JrpgWatchtower.sln -c Release
+      - run: dotnet build TavernBoard.sln -c Release
       - name: Wait for SQL Server
         run: |
           for _ in $(seq 60); do
@@ -47,8 +47,8 @@ jobs:
       # The publishing tests drive a local page in a real browser.
       - name: Install Chromium
         shell: pwsh
-        run: tests/JrpgWatchtower.UnitTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
-      - run: dotnet test JrpgWatchtower.sln -c Release --no-build --logger trx --results-directory TestResults
+        run: tests/TavernBoard.UnitTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+      - run: dotnet test TavernBoard.sln -c Release --no-build --logger trx --results-directory TestResults
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: src/JrpgWatchtower.Web
+        working-directory: src/TavernBoard.Web
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: src/JrpgWatchtower.Web/package-lock.json
+          cache-dependency-path: src/TavernBoard.Web/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm test

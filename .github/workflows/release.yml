@@ -34,18 +34,18 @@ jobs:
           node-version: 22
       # Packaged for Windows: the worker needs LocalDB and a visible browser.
       - run: |
-          dotnet publish src/JrpgWatchtower.Api -c Release -r win-x64 --self-contained false -o out/api
-          dotnet publish src/JrpgWatchtower.Worker -c Release -r win-x64 --self-contained false -o out/worker
+          dotnet publish src/TavernBoard.Api -c Release -r win-x64 --self-contained false -o out/api
+          dotnet publish src/TavernBoard.Worker -c Release -r win-x64 --self-contained false -o out/worker
       - name: Build the database migration tool
         run: |
           mkdir -p out/database
           dotnet tool restore
           dotnet ef migrations bundle --configuration Release -r win-x64 \
-            --project src/JrpgWatchtower.Infrastructure --startup-project src/JrpgWatchtower.Api \
+            --project src/TavernBoard.Infrastructure --startup-project src/TavernBoard.Api \
             -o out/database/migrate.exe
-          cp src/JrpgWatchtower.Api/appsettings.json out/database/
+          cp src/TavernBoard.Api/appsettings.json out/database/
       - name: Build the dashboard
-        working-directory: src/JrpgWatchtower.Web
+        working-directory: src/TavernBoard.Web
         run: |
           npm ci
           npm run build
