@@ -44,9 +44,9 @@ function Recruiting({ game }: { game: BoardGame }) {
   if (!game.isRecruitCountSpoiler) return total;
   return (
     <>
-      {open ? total : 'Yes'}{' '}
+      <span role="status">{open ? total : 'Yes'}</span>{' '}
       <button type="button" className="text-button" aria-label={`${open ? 'Hide' : 'Show'} total for ${game.title}`} onClick={() => setOpen(!open)}>
-        {open ? 'Hide total' : 'Show total'}
+        {open ? 'Hide' : 'Show total'}
       </button>
     </>
   );
