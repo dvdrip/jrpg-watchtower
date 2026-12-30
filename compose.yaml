@@ -43,6 +43,9 @@ services:
         case "$$APP_PASSWORD" in
           *[!A-Za-z0-9_-]*) echo "APP_PASSWORD can only have letters, digits, - and _."; exit 1 ;;
         esac
+        if [ "$$APP_PASSWORD" = "$$SQLCMDPASSWORD" ]; then
+          echo "APP_PASSWORD must be different from SA_PASSWORD."; exit 1
+        fi
         /opt/mssql-tools18/bin/sqlcmd -C -b -S sql -U sa -i /app-login.sql
     depends_on:
       migrate:
