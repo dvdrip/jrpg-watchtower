@@ -27,11 +27,11 @@ const COMBAT_LABELS: Partial<Record<CombatStyle, string>> = {
 const combatLabel = (combat: CombatStyle) => COMBAT_LABELS[combat] ?? enumLabel(combat);
 
 function Feature({ present, label, quote }: { present: boolean; label: string; quote: string | null }) {
-  if (!present && !quote) return <span className="muted">Not stated</span>;
+  if (!present && !quote) return <dd className="muted">Not stated</dd>;
   return (
     <>
-      {present ? label : 'Characters'}
-      {quote && <p className="sub">“{quote}”</p>}
+      <dd>{present ? label : 'Characters'}</dd>
+      {quote && <dd className="sub quote">“{quote}”</dd>}
     </>
   );
 }
@@ -72,15 +72,11 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
         </div>
         <div>
           <dt>Party and characters</dt>
-          <dd>
-            <Feature present={game.hasParty} label="Yes" quote={game.partyQuote} />
-          </dd>
+          <Feature present={game.hasParty} label="Yes" quote={game.partyQuote} />
         </div>
         <div>
           <dt>Town building</dt>
-          <dd>
-            <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />
-          </dd>
+          <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />
         </div>
         <div>
           <dt>Players</dt>
