@@ -453,6 +453,21 @@ ol.line .station:not(:last-child)::after {
   font-variant-numeric: tabular-nums;
 }
 
+.table .col-fact {
+  min-width: 8rem;
+}
+
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.list-note {
+  margin: 0.75rem 0;
+}
+
 .sub {
   color: var(--muted);
   font-size: 0.875rem;

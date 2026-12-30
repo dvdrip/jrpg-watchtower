@@ -6,6 +6,7 @@ using JrpgWatchtower.Infrastructure.Dashboard;
 using JrpgWatchtower.Infrastructure.NewsSources;
 using JrpgWatchtower.Infrastructure.Persistence;
 using JrpgWatchtower.Infrastructure.Publishing;
+using JrpgWatchtower.Infrastructure.Steam;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,6 +90,15 @@ public static class DependencyInjection
         services.AddScoped<IDashboardQueryService, DashboardQueryService>();
         services.AddScoped<IWatchlistService, WatchlistService>();
         services.AddScoped<INewsSourceService, NewsSourceService>();
+        services.AddOptions<SteamOptions>()
+            .Bind(configuration.GetSection(SteamOptions.SectionName));
+        services.AddHttpClient<SteamStoreClient>(client =>
+        {
+            client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Tavern-Board/1.0");
+        });
+        services.AddScoped<IUpcomingGamesService, UpcomingGamesService>();
 
         return services;
     }

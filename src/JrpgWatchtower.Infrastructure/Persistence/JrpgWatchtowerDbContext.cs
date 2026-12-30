@@ -16,6 +16,7 @@ public class JrpgWatchtowerDbContext(DbContextOptions<JrpgWatchtowerDbContext> o
     public DbSet<ResearchReport> ResearchReports => Set<ResearchReport>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<Publication> Publications => Set<Publication>();
+    public DbSet<UpcomingGame> UpcomingGames => Set<UpcomingGame>();
     public DbSet<ProcessingJob> ProcessingJobs => Set<ProcessingJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

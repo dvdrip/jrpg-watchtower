@@ -98,3 +98,21 @@ public enum ProcessingJobStatus
     Failed,
     Cancelled
 }
+
+public enum ReleasePrecision
+{
+    Unknown,
+    Year,
+    Quarter,
+    Month,
+    Day
+}
+
+public enum CombatStyle
+{
+    NotStated,
+    TurnBased,
+    TacticalTurnBased,
+    Action,
+    TurnBasedAndAction
+}

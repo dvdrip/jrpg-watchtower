@@ -1,0 +1,118 @@
+using JrpgWatchtower.Core.Enums;
+using JrpgWatchtower.Infrastructure.Steam;
+
+namespace JrpgWatchtower.UnitTests.Steam;
+
+public class GameplayFactsTests
+{
+    [Theory]
+    [InlineData("RPG,Turn-Based Combat", "", CombatStyle.TurnBased)]
+    [InlineData("RPG", "A turn-based RPG adventure.", CombatStyle.TurnBased)]
+    [InlineData("RPG,Turn-Based Combat,Tactical RPG", "", CombatStyle.TurnBased)]
+    [InlineData("Turn-Based Tactics,Tactical RPG,Strategy RPG", "", CombatStyle.TacticalTurnBased)]
+    [InlineData("RPG,Action RPG", "", CombatStyle.Action)]
+    [InlineData("RPG,Action", "", CombatStyle.Action)]
+    [InlineData("RPG,Action,Turn-Based Combat", "", CombatStyle.TurnBased)]
+    [InlineData("RPG", "Blends turn-based and real-time combat.", CombatStyle.TurnBasedAndAction)]
+    [InlineData("RPG,Action", "This is not a turn-based game.", CombatStyle.Action)]
+    [InlineData("RPG,Life Sim", "A witch life-sim.", CombatStyle.NotStated)]
+    public void Read_FindsTheCombatStyle(string tags, string summary, CombatStyle expected) =>
+        Assert.Equal(expected, Read("", tags, summary).Combat);
+
+    [Fact]
+    public void Read_QuotesTheSentenceThatSaysMostAboutThePartySize()
+    {
+        var facts = Read(
+            "[h2]■Story[/h2]\nEight heroes must unite.\n[h2]■Characters[/h2]\nChoose from eight protagonists, and recruit over twenty allies to your party\n[h2]■Graphics[/h2]");
+
+        Assert.True(facts.HasParty);
+        Assert.Equal("Choose from eight protagonists, and recruit over twenty allies to your party", facts.PartyQuote);
+    }
+
+    [Fact]
+    public void Read_IgnoresBonusItemsThatMentionCharacters()
+    {
+        var facts = Read("[p]Outfit Swap Pack for the Eight Protagonists[/p][p]Eight button badges of the eight heroes[/p]");
+
+        Assert.False(facts.HasParty);
+        Assert.Null(facts.PartyQuote);
+    }
+
+    [Fact]
+    public void Read_KeepsStoryTextOutOfTheQuote()
+    {
+        var facts = Read("Some dungeons present dangerous challenges for your party.");
+
+        Assert.True(facts.HasParty);
+        Assert.Null(facts.PartyQuote);
+    }
+
+    [Theory]
+    [InlineData("[p]Rebuild the town of [b]Emberville[/b][/p]", "", true, "Rebuild the town of Emberville")]
+    [InlineData("Features base building and fishing. Build your own base in the city.", "", true, "Build your own base in the city.")]
+    [InlineData("", "Base Building", true, null)]
+    [InlineData("Manage to escape the castle before dawn.", "", false, null)]
+    [InlineData("Develop your character and save the kingdom.", "", false, null)]
+    [InlineData("Upgrade your weapons in every town.", "", false, null)]
+    [InlineData("Upgrade your base stats.", "", false, null)]
+    [InlineData("Upgrade your base attack and defense.", "", false, null)]
+    [InlineData("Manage the city guard.", "", false, null)]
+    [InlineData("Forget complex base building.", "", false, null)]
+    [InlineData("Build a base of operations.", "", true, "Build a base of operations.")]
+    [InlineData("Upgrade your weapons in the city.", "", false, null)]
+    [InlineData("The heroes stand up to restore the village.", "", false, null)]
+    public void Read_FindsTownBuilding(string description, string tags, bool expected, string? quote)
+    {
+        var facts = Read(description, tags);
+
+        Assert.Equal(expected, facts.HasTownBuilding);
+        Assert.Equal(quote, facts.TownBuildingQuote);
+    }
+
+    [Theory]
+    [InlineData("No party members, no help: you are alone.")]
+    [InlineData("You don't recruit companions here.")]
+    [InlineData("There aren’t any party members.")]
+    [InlineData("You cannot recruit allies.")]
+    [InlineData("A solo adventure with no recruitable characters.")]
+    [InlineData("You are a fresh recruit in the royal army.")]
+    [InlineData("We are still recruiting actors for the competition.")]
+    public void Read_DoesNotClaimAParty(string description)
+    {
+        var facts = Read(description);
+
+        Assert.False(facts.HasParty);
+        Assert.Null(facts.PartyQuote);
+    }
+
+    [Theory]
+    [InlineData("This isn't a turn-based RPG.", CombatStyle.Action)]
+    [InlineData("Blends turn-based and real-time combat.", CombatStyle.TurnBasedAndAction)]
+    [InlineData("A bullet hell, turn-based RPG.", CombatStyle.TurnBased)]
+    [InlineData("Unlike a turn-based game, you never wait.", CombatStyle.Action)]
+    public void Read_ChecksTheDescriptionBeforeTrustingALooseActionTag(string description, CombatStyle expected) =>
+        Assert.Equal(expected, Read(description, "RPG,Action").Combat);
+
+    [Theory]
+    [InlineData("130 recruitable generals across ranks and elements")]
+    [InlineData("Recruit 108 generals.")]
+    [InlineData("Recruit over twenty warriors.")]
+    public void Read_QuotesARecruitCountWhateverTheyAreCalled(string description)
+    {
+        var facts = Read(description);
+
+        Assert.True(facts.HasParty);
+        Assert.Equal(description, facts.PartyQuote);
+    }
+
+    [Fact]
+    public void Read_RemovesListMarkup() =>
+        Assert.Equal("Recruit four heroes", Read("[list][*]Recruit four heroes[/*][*]Explore[/*][/list]").PartyQuote);
+
+    [Fact]
+    public void Read_LeavesWhatIsNotSaidUnstated() =>
+        Assert.Equal(new GameplayFacts(CombatStyle.NotStated, false, null, false, null), Read("A story."));
+
+    private static GameplayFacts Read(string description, string tags = "", string summary = "") =>
+        GameplayFacts.Read(tags.Split(',').ToHashSet(), summary, description);
+}

@@ -8,6 +8,7 @@ import type {
   NewsSource,
   Paged,
   Publication,
+  UpcomingGame,
   WatchlistEntry,
 } from '../api/types.ts';
 
@@ -123,6 +124,25 @@ export const newsDetail: NewsDetail = {
   },
   articleId: 'article-1',
   jobs: [job],
+};
+
+export const upcomingGame: UpcomingGame = {
+  id: 'upcoming-1',
+  steamAppId: 4214960,
+  title: 'Romancing SaGa 3',
+  summary: 'A full remake.',
+  releaseDate: '2027-02-04',
+  releasePrecision: 'Day',
+  previousReleaseDate: '2027-12-31',
+  previousReleasePrecision: 'Year',
+  releaseChangedAt: minutesAgo(120),
+  isEarlyAccess: false,
+  combat: 'TurnBased',
+  hasParty: true,
+  partyQuote: 'Recruit over twenty allies',
+  hasTownBuilding: false,
+  townBuildingQuote: null,
+  players: 'Single-player',
 };
 
 export const publication: Publication = {
