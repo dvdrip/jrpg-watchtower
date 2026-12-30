@@ -4,12 +4,13 @@
   font-display: swap;
 }
 
-/* Mossy flagstones with parchment laid on them. Colours on parchment are set further down. */
+/* Forest floor with parchment laid on it. Colours on parchment are set further down. */
 :root {
   color-scheme: dark;
 
-  --bg: #20281f;
-  --panel: #1b271e;
+  /* The ground colour of forest.png, so the picture runs into the page. */
+  --bg: #2d220d;
+  --panel: #1c1608;
   --line: #46543f;
   --control-line: #a3a472;
   --text: #f4efd6;
@@ -17,7 +18,7 @@
   --link: #e9cf74;
   --focus: #f7d766;
 
-  --rail: #13221a;
+  --rail: #1b1d0c;
   --rail-text: #ece6c8;
   --rail-muted: #b5bd92;
   --lamp: #dcae45;
@@ -46,7 +47,7 @@
 
 body {
   margin: 0;
-  background: var(--bg) url('/flagstones.svg') top left / 100rem auto;
+  background: var(--bg);
   color: var(--text);
   font: 1rem/1.5 var(--font);
   /* The font has one weight, and a faked bold blurs it. */
@@ -101,9 +102,9 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* The scene behind these buttons has a bright doorway. */
+/* Keeps the focus ring clear of the trees behind these buttons. */
 .page-header .button:focus-visible {
-  box-shadow: 0 0 0 7px #13160c;
+  box-shadow: 0 0 0 7px #1a1306;
 }
 
 [tabindex='-1']:not([role='alert']):focus {
@@ -143,7 +144,7 @@ dialog {
   --warn: #613b00;
   --bad: #8a1a10;
 
-  background: var(--panel) url('/sand.svg') top left / 15rem;
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -170,6 +171,7 @@ html {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
   min-height: 100vh;
+  background: url('/art/forest.png') top left repeat-x;
 }
 
 .skip-link {
@@ -194,12 +196,12 @@ html {
   height: 100vh;
   padding: 1.25rem 0;
   overflow-y: auto;
-  border-right: 3px solid #5a5630;
-  background: var(--rail) url('/foliage.svg') bottom center / 100% auto no-repeat;
+  border-right: 3px solid #4a3a17;
+  background: var(--rail) url('/art/tree.png') bottom center no-repeat;
   color: var(--rail-text);
 }
 
-/* Keeps the leaves from sitting behind the links in a short window. */
+/* Keeps the tree from sitting behind the links in a short window. */
 @media (max-height: 48rem) {
   .rail {
     background-image: none;
@@ -217,12 +219,6 @@ html {
   display: block;
   color: var(--lamp);
   font-size: 1.625rem;
-}
-
-.board-mark {
-  display: block;
-  width: 7rem;
-  margin-bottom: 0.75rem;
 }
 
 .rail ul {
@@ -281,10 +277,12 @@ main {
   max-width: 120rem;
   margin-inline: auto;
   padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
-  background:
-    url('/eave.svg') 0 10.375rem / 30rem 1.25rem repeat-x,
-    url('/tavern.svg') top right / 100% 11rem no-repeat,
-    url('/window-light.svg') right 12.5rem / 50rem no-repeat;
+  background: url('/art/cottage.png') right 12rem top 1.75rem no-repeat;
+}
+
+/* Long titles on detail pages would run over the cottage. */
+main:has(.back) {
+  background-image: none;
 }
 
 .page-header {
@@ -308,7 +306,7 @@ main section {
 
 .page-header h1 {
   max-width: 48rem;
-  text-shadow: 0 0 0.125rem #13160c, 0 0 0.25rem #13160c, 0 0 0.5rem #13160c, 0 0 0.75rem #13160c;
+  text-shadow: 0 0 0.125rem #1a1306, 0 0 0.25rem #1a1306, 0 0 0.5rem #1a1306, 0 0 0.75rem #1a1306;
 }
 
 .back {
@@ -509,47 +507,33 @@ main .ledger {
 .quests {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: 2rem 1.5rem;
+  gap: 0 1.5rem;
   margin-top: 1.25rem;
   padding: 0;
   list-style: none;
 }
 
-/* Windows contrast themes drop backgrounds and shadows. */
-@media (forced-colors: active) {
-  body,
-  main,
-  .rail {
-    background-image: none;
-  }
+/* Cards side by side share these 9 rows, so their details line up. */
+.quests > li,
+.quest {
+  display: grid;
+  grid-row: span 9;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  .table,
-  .state,
-  .markdown,
-  .pipeline,
-  .ledger,
-  .quest {
-    border: 1px solid;
-  }
-
-  .table,
-  .state,
-  .notice,
-  .markdown,
-  .pipeline,
-  .ledger,
-  .quest,
-  dialog {
-    background-image: none;
-  }
+.quests > li {
+  margin-bottom: 2rem;
 }
 
 .quest {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
   padding: 1.25rem 1rem 1rem;
+}
+
+/* Hide shares the date's row, so both need the same column. */
+.quest > * {
+  grid-column: 1;
 }
 
 /* The nail that holds the notice. */
@@ -576,6 +560,7 @@ main .ledger {
 }
 
 .quest h2 {
+  grid-row: 2;
   font-size: 1.375rem;
 }
 
@@ -584,13 +569,18 @@ main .ledger {
 }
 
 .quest-release {
+  grid-row: 3;
   margin: 0.25rem 0 0.75rem;
+  padding-right: 4.5rem;
   color: var(--link);
   font-size: 1.125rem;
 }
 
 .quest dl {
-  margin: 0.75rem 0;
+  display: grid;
+  grid-row: 5 / span 4;
+  grid-template-rows: subgrid;
+  margin-bottom: 0.75rem;
   border-top: 1px solid var(--line);
 }
 
@@ -598,7 +588,7 @@ main .ledger {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 0.375rem 0;
+  padding: 0.25rem 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -606,16 +596,23 @@ main .ledger {
   color: var(--muted);
 }
 
-.quest .button {
-  align-self: end;
-  margin-top: auto;
+.quest-text {
+  grid-row: 9;
 }
 
-.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+.quest-text p + p {
+  margin-top: 0.5rem;
+}
+
+.quest .button {
+  grid-row: 3;
+  align-self: start;
+  justify-self: end;
+}
+
+.quest .field-error {
+  grid-row: 4;
+  margin-bottom: 0.75rem;
 }
 
 .list-note {
@@ -1025,13 +1022,8 @@ dialog form > p {
     text-align: left;
   }
 
-  main {
-    background-position: 0 7.375rem, top right, right 9.5rem;
-    background-size: 30rem 1.25rem, 100% 8rem, 50rem;
-  }
-
   .page-header {
-    min-height: 6.5rem;
+    min-height: 9rem;
   }
 
   .button-small {
@@ -1042,6 +1034,12 @@ dialog form > p {
 @media (max-width: 48rem) {
   .shell {
     display: block;
+    background-image: none;
+  }
+
+  main,
+  main:has(.back) {
+    background: url('/art/forest.png') top left repeat-x;
   }
 
   .rail {
@@ -1061,11 +1059,6 @@ dialog form > p {
     padding: 0;
   }
 
-  .board-mark {
-    width: 3.25rem;
-    margin: 0;
-  }
-
   .brand b {
     font-size: 1.125rem;
   }
@@ -1082,7 +1075,7 @@ dialog form > p {
 
   .rail {
     border-right: 0;
-    border-bottom: 3px solid #5a5630;
+    border-bottom: 3px solid #4a3a17;
     background-image: none;
   }
 
@@ -1099,5 +1092,28 @@ dialog form > p {
   .filter,
   .filter select {
     flex-grow: 1;
+  }
+}
+
+/* Windows contrast themes drop backgrounds and shadows. Last, so it beats the phone rules. */
+@media (forced-colors: active) {
+  .shell,
+  main,
+  main:has(.back),
+  .rail {
+    background-image: none;
+  }
+
+  .table,
+  .state,
+  .markdown,
+  .pipeline,
+  .ledger,
+  .quest {
+    border: 1px solid;
+  }
+
+  .state-error {
+    border-left-width: 4px;
   }
 }
