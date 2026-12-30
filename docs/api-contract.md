@@ -65,4 +65,16 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 - `GET /api/jobs?jobType=&status=&page=&pageSize=` -> paged, newest `startedAt` first
 
+## Coming soon
+
+`UpcomingGameDto`: `{ id, steamAppId: number, title, summary, releaseDate: string | null, releasePrecision: "Unknown" | "Year" | "Quarter" | "Month" | "Day", previousReleaseDate: string | null, previousReleasePrecision, releaseChangedAt: string | null, isEarlyAccess, combat: "NotStated" | "TurnBased" | "TacticalTurnBased" | "Action" | "TurnBasedAndAction", hasParty, partyQuote: string | null, hasTownBuilding, townBuildingQuote: string | null, players }`
+
+- `GET /api/upcoming-games` -> `UpcomingGameDto[]`, earliest `releaseDate` first, games without a date last
+
+`releaseDate` and `previousReleaseDate` are dates without a time (`yyyy-MM-dd`). When only a month, quarter or year is known, they hold the last day of that period. `players` is comma-separated text, such as `Single-player, Online co-op`, and can be empty. The list is empty until `Steam:WishlistId` is set in the worker.
+
+## Health
+
+- `GET /api/health` -> `{ status: "healthy", service: "JrpgWatchtower.Api" }`. It only shows that the API is running; it doesn't check the database
+
 The API never approves or publishes anything: verification and publishing rules stay in the worker.
