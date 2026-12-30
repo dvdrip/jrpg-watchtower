@@ -17,7 +17,7 @@ function describe(error: Error, singleRecord = false): { title: string; detail: 
   }
   if (error.status === 404 && !singleRecord) {
     return {
-      title: 'Could not load this page',
+      title: 'Could not load this data',
       detail: 'The Tavern Board API did not recognize the request. Check that it is up to date.',
     };
   }
