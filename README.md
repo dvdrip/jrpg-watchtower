@@ -49,7 +49,11 @@ ALTER DATABASE JrpgWatchtower MODIFY NAME = TavernBoard;
 ALTER DATABASE TavernBoard SET MULTI_USER;
 ```
 
-If you set `ConnectionStrings:JrpgWatchtower` yourself, rename it to `ConnectionStrings:TavernBoard`.
+Then, if they apply to you:
+
+- Rename the `ConnectionStrings:JrpgWatchtower` setting to `ConnectionStrings:TavernBoard`.
+- To stay signed in to Substack, rename the `%LOCALAPPDATA%\JrpgWatchtower` folder to `TavernBoard`.
+- If you keep worker settings in user secrets, add them again with `dotnet user-secrets`.
 
 ## Run the API and worker
 
