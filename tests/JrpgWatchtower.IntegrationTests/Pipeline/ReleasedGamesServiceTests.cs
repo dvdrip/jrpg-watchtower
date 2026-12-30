@@ -86,11 +86,15 @@ public class ReleasedGamesServiceTests : PipelineTest
         Assert.DoesNotContain(steam.Urls, url => url.Contains("test-key", StringComparison.Ordinal));
     }
 
-    [SqlFact]
-    public async Task Refresh_ChangesNothingWhenSteamHidesTheLibrary()
+    [SqlTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_ChangesNothingWhenSteamHidesTheLibrary(bool refusesKey)
     {
         var steam = Steam();
         steam.Search = [Item(31, "Not owned", LongAgo, 95, 2000)];
+
+        steam.RefusesKey = refusesKey;
 
         Assert.Empty(await RefreshAsync(steam, "test-key"));
     }
@@ -263,6 +267,7 @@ public class ReleasedGamesServiceTests : PipelineTest
         public List<(int Id, bool Liked)> Reviews { get; set; } = [];
         public bool IsPrivate { get; set; }
         public List<int>? Owned { get; set; }
+        public bool RefusesKey { get; set; }
         public string? ReceivedKey { get; private set; }
         public List<string> Urls { get; } = [];
         public int? EmptySearchTag { get; set; }
@@ -312,7 +317,8 @@ public class ReleasedGamesServiceTests : PipelineTest
                     new { tagid = Mmo, name = "Massively Multiplayer" }
                 })
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            var status = RefusesKey && ReceivedKey is not null ? HttpStatusCode.Unauthorized : HttpStatusCode.OK;
+            return Task.FromResult(new HttpResponseMessage(status)
             {
                 Content = new StringContent(text, Encoding.UTF8, "application/json")
             });

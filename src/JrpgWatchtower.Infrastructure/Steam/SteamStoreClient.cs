@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -108,7 +109,7 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
         return reviews;
     }
 
-    // Null when Steam doesn't share the library, which looks different from an empty one.
+    // Null when Steam refuses the key or doesn't share the library. An empty library gives an empty list.
     public async Task<IReadOnlyList<int>?> GetOwnedGamesAsync(string steamId, string apiKey, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(
@@ -118,6 +119,11 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
         // In a header, the key stays out of logged addresses.
         request.Headers.Add("x-webapi-key", apiKey);
         using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return null;
+        }
+
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<Envelope<OwnedGamesResponse>>(Json, cancellationToken);
         return body?.Response is { GameCount: not null } owned ? [.. (owned.Games ?? []).Select(game => game.Appid)] : null;
