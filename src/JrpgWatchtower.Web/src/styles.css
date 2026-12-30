@@ -894,6 +894,10 @@ dialog form > p {
     text-align: left;
   }
 
+  .game-art {
+    max-width: 10rem;
+  }
+
   .button-small {
     padding-block: 0.3125rem;
   }
