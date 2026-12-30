@@ -41,7 +41,7 @@ public class UpcomingGamesApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     public async Task Hidden_RejectsAMissingValueAndAnUnknownGame()
     {
         await AssertInvalidAsync(
-            await Client.PutAsJsonAsync($"/api/upcoming-games/{Guid.NewGuid()}/hidden", new { }), "IsHidden");
+            await Client.PutAsJsonAsync($"/api/upcoming-games/{Guid.NewGuid()}/hidden", new { }), "isHidden");
         await AssertProblemAsync(
             await Client.PutAsJsonAsync($"/api/upcoming-games/{Guid.NewGuid()}/hidden", new { isHidden = true }),
             HttpStatusCode.NotFound);
