@@ -21,7 +21,7 @@ updates:
       - dependency-name: System.*
         update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
-    directory: /src/JrpgWatchtower.Web
+    directory: /src/TavernBoard.Web
     schedule:
       interval: weekly
     groups:

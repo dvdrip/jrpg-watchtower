@@ -4,12 +4,12 @@
 
 Tavern Board is a modular monolith with a separate background worker.
 
-- `JrpgWatchtower.Api` exposes HTTP endpoints and dashboard APIs.
-- `JrpgWatchtower.Worker` hosts Hangfire and executes background jobs independently of the dashboard.
-- `JrpgWatchtower.Application` contains use cases and service contracts.
-- `JrpgWatchtower.Infrastructure` contains EF Core, external integrations, and persistence.
-- `JrpgWatchtower.Core` contains domain entities and enums.
-- `JrpgWatchtower.Web` contains the React/Vite dashboard. The API serves the built files from `wwwroot`.
+- `TavernBoard.Api` exposes HTTP endpoints and dashboard APIs.
+- `TavernBoard.Worker` hosts Hangfire and executes background jobs independently of the dashboard.
+- `TavernBoard.Application` contains use cases and service contracts.
+- `TavernBoard.Infrastructure` contains EF Core, external integrations, and persistence.
+- `TavernBoard.Core` contains domain entities and enums.
+- `TavernBoard.Web` contains the React/Vite dashboard. The API serves the built files from `wwwroot`.
 
 ## Persistence
 

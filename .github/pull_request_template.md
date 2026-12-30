@@ -4,7 +4,7 @@ Closes #
 
 ## Validation
 
-- [ ] `dotnet build JrpgWatchtower.sln` and `dotnet test JrpgWatchtower.sln`
+- [ ] `dotnet build TavernBoard.sln` and `dotnet test TavernBoard.sln`
 - [ ] Dashboard changes: `npm run lint`, `npm test`, `npm run build`
 - [ ] No secrets, connection strings or browser profiles included
 
