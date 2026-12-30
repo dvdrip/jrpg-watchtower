@@ -22,6 +22,10 @@ public sealed partial record GameplayFacts(
     private const string Count =
         @"(?<limit>(?:up to|over|more than|as many as) )?(?<![\d,.])\b(?<count>\d{1,3}(?:,\d{3})+|[1-9]\d{0,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|dozens|hundreds)\b(?!,\d)(?<plus>\+)?";
 
+    // The first number of "two to four" or "5-6".
+    private const string RangeStart =
+        @"(?:(?:up to )?(?<![\d,.])\b(?<low>[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten)(?: to | or | ?[-–] ?)(?=\w))?";
+
     private static readonly string[] NumberWords =
         ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
@@ -86,7 +90,7 @@ public sealed partial record GameplayFacts(
 
     private static int PartyScore(string sentence) =>
         (CharacterCountRegex().IsMatch(sentence) ? 2 : 0) + (RecruitRegex().IsMatch(sentence) ? 1 : 0) +
-        (RecruitCountRegex().IsMatch(sentence) ? 2 : 0) + (PartySizeRegex().IsMatch(sentence) ? 2 : 0) +
+        (RecruitCountRegex().IsMatch(sentence) ? 2 : 0) + (PartySizeRegex().IsMatch(sentence) || PartyMembersRegex().IsMatch(sentence) ? 2 : 0) +
         (ActivePartyRegex().IsMatch(sentence) ? 2 : 0);
 
     // The surest wording wins, whichever sentence it is in.
@@ -100,6 +104,11 @@ public sealed partial record GameplayFacts(
         if (Find(sentences, PartySizeRegex()) is { } size)
         {
             return $"{ReadCount(size)} members";
+        }
+
+        if (Find(sentences, PartyMembersRegex()) is { } members)
+        {
+            return $"{ReadCount(members)} members";
         }
 
         if (Find(sentences, CompanionsRegex()) is { } companions)
@@ -117,6 +126,11 @@ public sealed partial record GameplayFacts(
     {
         var number = ReadNumber(match.Groups["count"].Value);
         var limit = match.Groups["limit"].Value;
+        if (match.Groups["low"] is { Success: true } low)
+        {
+            return $"{ReadNumber(low.Value)} to {number}";
+        }
+
         return limit.StartsWith("up to", StringComparison.OrdinalIgnoreCase) || limit.StartsWith("as many", StringComparison.OrdinalIgnoreCase)
             ? $"Up to {number}"
             : limit.Length > 0 || match.Groups["plus"].Success ? $"{number}+" : number;
@@ -124,6 +138,7 @@ public sealed partial record GameplayFacts(
 
     private static string ReadNumber(string text) => text.ToLowerInvariant() switch
     {
+        "one" => "1",
         "twenty" => "20",
         "thirty" => "30",
         "dozens" => "Dozens of",
@@ -186,17 +201,24 @@ public sealed partial record GameplayFacts(
     private static partial Regex ActivePartyRegex();
 
     [GeneratedRegex(
-        @"\bparty of " + Count + @"|" + Count + @"(?: [\w'’-]+)? party members\b|" + Count + @"[- ](?:member|person|character|hero|man) party\b",
+        @"\bpart(?:y|ies) of " + RangeStart + Count + @"|\bparty size (?:is |of )" + RangeStart + Count + @"|" + RangeStart + Count + @"[- ](?:member|person|character|hero|man) party\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex PartySizeRegex();
 
-    [GeneratedRegex(@"\b(?:with|and) (?<limit>up to )?(?<count>[1-9]|two|three|four|five|six|seven|eight)(?: AI)? companions\b", RegexOptions.IgnoreCase)]
+    // "Recruit up to 30 party members" and "40 party members to meet" count everyone in the game, not the party.
+    [GeneratedRegex(
+        @"(?<!\brecruit(?:s|ed|ing)? (?:(?!and\b|with\b|in\b|into\b|for\b)[\w'’+-]+ ){0,4})" + RangeStart + Count +
+        @"(?: (?!recruitable\b|total\b)[\w'’-]+)? party members\b(?! (?:to|you can) (?:meet|recruit|find|collect|unlock|discover|choose)\b)",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex PartyMembersRegex();
+
+    [GeneratedRegex(@"\b(?:with|and) " + RangeStart + @"(?<limit>up to )?(?<count>[1-9]|two|three|four|five|six|seven|eight)(?: AI)? companions\b", RegexOptions.IgnoreCase)]
     private static partial Regex CompanionsRegex();
 
     // Other counts are rosters or choices, such as "108 stars" or "one of eight heroes".
     [GeneratedRegex(
-        @"\b(?:control(?: of)?|lead|command|play|follow(?:ing)?|(?:team|squad|group) of) (?:the |a |an )?" + Count +
-        @"(?: (?!and\b|or\b|of\b)[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|mercenaries)\b",
+        @"\b(?:control(?: of)?|lead|command|play|follow(?:ing)?|(?:team|squad|group) of) (?:the |a |an )?" + RangeStart + Count +
+        @"(?: (?!and\b|or\b|of\b|players?\b(?! characters))[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|mercenaries)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex LedGroupRegex();
 
