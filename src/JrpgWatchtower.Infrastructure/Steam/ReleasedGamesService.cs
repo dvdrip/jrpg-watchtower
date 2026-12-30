@@ -68,6 +68,13 @@ public sealed class ReleasedGamesService(
         var steamId = options.Value.WishlistId.Trim();
         var wishlist = await steam.GetWishlistAsync(steamId, cancellationToken);
         var reviews = await steam.GetReviewsAsync(steamId, cancellationToken);
+        if (reviews is null)
+        {
+            // Without the reviews, games the user already played would be suggested.
+            logger.LogWarning("The Steam profile is private. Released games were not updated.");
+            return;
+        }
+
         var tagNames = await steam.GetTagNamesAsync(cancellationToken);
         var likedIds = wishlist.Concat(reviews.Where(review => review.Value).Select(review => review.Key)).Distinct().ToList();
         var liked = (await steam.GetItemsAsync(likedIds, cancellationToken))
@@ -79,7 +86,7 @@ public sealed class ReleasedGamesService(
             return;
         }
 
-        var candidates = await FindCandidatesAsync(tagNames, cancellationToken);
+        var (candidates, isComplete) = await FindCandidatesAsync(tagNames, cancellationToken);
         var saved = await dbContext.UpcomingGames.ToDictionaryAsync(game => game.SteamAppId, cancellationToken);
         var known = wishlist.Concat(reviews.Keys).ToHashSet();
         var picks = Pick(candidates, liked, tagNames, id =>
@@ -105,26 +112,39 @@ public sealed class ReleasedGamesService(
             game.Match = picks[item.Appid];
         }
 
-        // Hidden games stay saved, so they can't be picked again.
-        dbContext.UpcomingGames.RemoveRange(saved.Values.Where(game =>
-            game.Match is not null && (known.Contains(game.SteamAppId) || !game.IsHidden && !picks.ContainsKey(game.SteamAppId))));
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        // A search that found nothing says little about the games it found last time.
+        var removed = saved.Values
+            .Where(game => game.Match is not null &&
+                (known.Contains(game.SteamAppId) || isComplete && !picks.ContainsKey(game.SteamAppId)))
+            .Select(game => game.Id)
+            .ToList();
+        await dbContext.UpcomingGames.DeleteVisibleAsync(removed, cancellationToken);
     }
 
-    private async Task<List<SteamStoreItem>> FindCandidatesAsync(
+    private async Task<(List<SteamStoreItem> Items, bool IsComplete)> FindCandidatesAsync(
         IReadOnlyDictionary<int, string> tagNames,
         CancellationToken cancellationToken)
     {
         var found = new Dictionary<int, SteamStoreItem>();
+        var isComplete = true;
         foreach (var tag in tagNames.Where(tag => SearchTags.Contains(tag.Value, StringComparer.OrdinalIgnoreCase)))
         {
-            foreach (var item in await steam.SearchReleasedAsync(tag.Key, cancellationToken))
+            var items = await steam.SearchReleasedAsync(tag.Key, cancellationToken);
+            if (items.Count == 0)
+            {
+                logger.LogWarning("Steam found no released games for {Tag}.", tag.Value);
+                isComplete = false;
+            }
+
+            foreach (var item in items)
             {
                 found.TryAdd(item.Appid, item);
             }
         }
 
-        return [.. found.Values];
+        return ([.. found.Values], isComplete);
     }
 
     private Dictionary<int, double> Pick(

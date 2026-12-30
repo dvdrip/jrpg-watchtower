@@ -174,6 +174,12 @@ describe('Released games', () => {
     expect(screen.queryByLabelText('Has a date')).not.toBeInTheDocument();
   });
 
+  it('says so when nothing came out lately', async () => {
+    get('/released-games', [data.releasedGame]);
+    renderApp('/just-released');
+    expect(await screen.findByText('Nothing new in the last 90 days')).toBeInTheDocument();
+  });
+
   it('lists recent releases and marks wishlisted ones', async () => {
     renderApp('/just-released');
     const quest = await screen.findByRole('article', { name: 'Final Fantasy Resonance' });
