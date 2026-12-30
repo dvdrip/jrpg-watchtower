@@ -1,0 +1,23 @@
+using JrpgWatchtower.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace JrpgWatchtower.Infrastructure.Persistence.Configurations;
+
+public class UpcomingGameConfiguration : IEntityTypeConfiguration<UpcomingGame>
+{
+    public const int TitleLength = 200;
+    public const int TextLength = 1000;
+
+    public void Configure(EntityTypeBuilder<UpcomingGame> builder)
+    {
+        builder.ToTable("UpcomingGames");
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => x.SteamAppId).IsUnique();
+        builder.Property(x => x.Title).HasMaxLength(TitleLength).IsRequired();
+        builder.Property(x => x.Summary).HasMaxLength(TextLength).IsRequired();
+        builder.Property(x => x.PartyQuote).HasMaxLength(TextLength);
+        builder.Property(x => x.TownBuildingQuote).HasMaxLength(TextLength);
+        builder.Property(x => x.Players).HasMaxLength(100).IsRequired();
+    }
+}

@@ -3,6 +3,7 @@ import { Layout } from './components/Layout.tsx';
 import { Page } from './components/Page.tsx';
 import { ArticleDetailPage } from './pages/ArticleDetailPage.tsx';
 import { ArticlesPage } from './pages/ArticlesPage.tsx';
+import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { JobsPage } from './pages/JobsPage.tsx';
 import { NewsDetailPage } from './pages/NewsDetailPage.tsx';
 import { NewsPage } from './pages/NewsPage.tsx';
@@ -26,6 +27,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<OverviewPage />} />
+        <Route path="coming-soon" element={<ComingSoonPage />} />
         <Route path="watchlist" element={<WatchlistPage />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="news" element={<NewsPage />} />

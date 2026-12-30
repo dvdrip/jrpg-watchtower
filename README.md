@@ -100,6 +100,12 @@ The worker runs RSS discovery every 30 minutes through Hangfire. Add news source
 
 The discovery provider normalizes feed URLs, removes tracking parameters, computes SHA-256 content hashes, logs unavailable feeds, retries transient failures, and skips URL or content duplicates.
 
+## Coming soon
+
+The dashboard's Coming soon page lists the unreleased RPGs on a Steam wishlist: when they come out, how combat works, whether you lead a party and whether you build a town. Set `Steam:WishlistId` in the worker to a 17-digit Steam ID to turn it on. Use the `Steam__WishlistId` environment variable, so your own ID doesn't end up in a commit. The wishlist has to be public.
+
+The worker updates the list every hour, without AI or a Steam key. The answers come from each game's store page and player tags, so a game that doesn't mention something shows "Not stated".
+
 ## AI configuration
 
 The worker needs an AI to write articles. Without one, stories stay queued. Settings go in the worker's `appsettings.json` or in the environment, where `LocalAi:Model` is written `LocalAi__Model`. Keep keys in the environment.

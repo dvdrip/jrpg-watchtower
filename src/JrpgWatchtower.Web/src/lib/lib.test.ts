@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client.ts';
 import { enumLabel, formatRelative } from './format.ts';
 import { parseLines, toFormErrors } from './formErrors.ts';
+import { formatRelease } from './release.ts';
 import { safeHttpUrl } from './safeUrl.ts';
 import { parsePage } from './useListParams.ts';
 
@@ -53,6 +54,16 @@ describe('formatting', () => {
     expect(formatRelative(new Date('2026-01-02T10:10:00Z'), now)).toBe('1 hour ago');
     expect(formatRelative(new Date('2026-01-02T11:59:50Z'), now)).toBe('just now');
   });
+});
+
+it.each([
+  ['2027-02-04', 'Day', 'Feb 4, 2027'],
+  ['2027-08-31', 'Month', 'August 2027'],
+  ['2027-03-31', 'Quarter', 'Q1 2027'],
+  ['2027-12-31', 'Year', '2027'],
+  [null, 'Unknown', 'No date yet'],
+] as const)('shows release %s (%s) as %s', (date, precision, expected) => {
+  expect(formatRelease(date, precision)).toBe(expected);
 });
 
 it('splits lines, trims them and drops repeats', () => {

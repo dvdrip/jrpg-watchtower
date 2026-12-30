@@ -5,10 +5,11 @@ interface FilterSelectProps {
   label: string;
   value: string | undefined;
   options: readonly string[];
+  optionLabel?: (option: string) => string;
   onChange: (value: string) => void;
 }
 
-export function FilterSelect({ label, value, options, onChange }: FilterSelectProps) {
+export function FilterSelect({ label, value, options, optionLabel = enumLabel, onChange }: FilterSelectProps) {
   const id = useId();
   return (
     <div className="filter">
@@ -17,7 +18,7 @@ export function FilterSelect({ label, value, options, onChange }: FilterSelectPr
         <option value="">All</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {enumLabel(option)}
+            {optionLabel(option)}
           </option>
         ))}
       </select>
