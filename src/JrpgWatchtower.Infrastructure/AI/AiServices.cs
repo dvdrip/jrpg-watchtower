@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using JrpgWatchtower.Application.DTOs;
@@ -33,7 +34,7 @@ public sealed class AiStoryClassificationService(IStructuredAiClient client) : I
     {
         var (response, _) = await client.GenerateAsync<StoryClassificationResponse>(
             new AiRequest(
-                "Classify the news item against only the supplied watchlist of games. Respect excluded topics. Never invent a watchlist ID. Set worthResearch false when no candidate clearly matches. Return the best-fitting news category and a concise explanation.",
+                "Classify the news item against only the supplied watchlist of games. Respect excluded topics. Never invent a watchlist ID. Set worthResearch false when no candidate clearly matches. relevanceScore is a percentage from 0 to 100, not a rating out of 5 or 10: 90 to 100 when the item is mainly about a matched game, series or its makers, 50 to 70 when it only mentions one, and 0 when nothing matches. It measures the match, not how important the news is. Return the best-fitting news category and a concise explanation.",
                 JsonSerializer.Serialize(request),
                 "story_classification",
                 Schema),
@@ -115,33 +116,41 @@ public sealed class OpenAiStoryResearchService(OpenAiResponsesClient client) : I
 
 public sealed class AiEditorialEvaluationService(IStructuredAiClient client) : IEditorialEvaluationService
 {
-    private static readonly JsonNode Schema = JsonNode.Parse(
-        """
+    private sealed record StoryRating(string Explanation, NewsKind Kind, bool IsAlreadyCovered, bool DeservesArticle);
+
+    // The explanation comes first, so the model describes the news before it labels it.
+    private static readonly JsonNode Schema = new JsonObject
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
         {
-          "type": "object",
-          "properties": {
-            "newsworthinessScore": { "type": "integer", "minimum": 0, "maximum": 100 },
-            "isAlreadyCovered": { "type": "boolean" },
-            "deservesArticle": { "type": "boolean" },
-            "explanation": { "type": "string" }
-          },
-          "required": ["newsworthinessScore", "isAlreadyCovered", "deservesArticle", "explanation"],
-          "additionalProperties": false
-        }
-        """)!;
+            ["explanation"] = new JsonObject { ["type"] = "string" },
+            ["kind"] = NewsKinds.ToSchema(NewsKinds.ForStories),
+            ["isAlreadyCovered"] = new JsonObject { ["type"] = "boolean" },
+            ["deservesArticle"] = new JsonObject { ["type"] = "boolean" }
+        },
+        ["required"] = new JsonArray("explanation", "kind", "isAlreadyCovered", "deservesArticle"),
+        ["additionalProperties"] = false
+    };
 
     public async Task<EditorialEvaluationResponse> EvaluateAsync(
         EditorialEvaluationRequest request,
         CancellationToken cancellationToken = default)
     {
-        var (response, _) = await client.GenerateAsync<EditorialEvaluationResponse>(
+        var (mainNews, otherNews) = StoryFacts.Split(request.Research.Claims.Where(claim => claim.IsConfirmed));
+        var (rating, _) = await client.GenerateAsync<StoryRating>(
             new AiRequest(
-                "Assess importance to fans of RPGs and related games, from JRPGs and CRPGs to indie RPGs and roguelike deckbuilders, relevance, whether the story is already covered, and whether it merits a standalone news article. Score newsworthiness from 0 to 100. Do not recommend trivial updates or stories already covered.",
-                JsonSerializer.Serialize(request),
+                "You are the editor of a news site for fans of RPGs and related games, from JRPGs and CRPGs to indie RPGs and roguelike deckbuilders. Judge mainNews; otherNews is only background. First explain in one or two sentences what is new for players. Then choose the kind that fits mainNews best: NewGameOrFirstGameplay for a new or upcoming game or a gameplay reveal, ReleaseDate, MajorUpdateOrExpansion only for big new content, NewLanguageOrPlatform, EventOrConcert for a concert, show or other event, AwardOrMilestone, SaleOrBundle, Merchandise, PatchOrHotfix for bug fixes, balance changes and small additions, DesignTalkOrFanQuestions for developers explaining past choices or answering questions, OtherNews for important news that fits no other kind, and NoRealNews when nothing new is announced. Set deservesArticle false for trivial updates or stories already covered.",
+                StoryFacts.Serialize(new { mainNews, otherNews, request.AlreadyCovered }),
                 "editorial_evaluation",
                 Schema),
             cancellationToken);
 
+        var response = new EditorialEvaluationResponse(
+            NewsKinds.GetNewsworthiness(rating.Kind),
+            rating.IsAlreadyCovered,
+            rating.DeservesArticle && !rating.IsAlreadyCovered,
+            rating.Explanation);
         AiResponseValidator.ValidateEditorialEvaluation(response);
         return response;
     }
@@ -149,7 +158,7 @@ public sealed class AiEditorialEvaluationService(IStructuredAiClient client) : I
 
 public sealed class AiArticleWritingService(IStructuredAiClient client) : IArticleWritingService
 {
-    private sealed record ArticleTextOutput(string Title, string? Subtitle, string BodyMarkdown);
+    private sealed record ArticleTextOutput(string Title, string? Subtitle, IReadOnlyCollection<string> Paragraphs);
 
     private static readonly JsonNode Schema = JsonNode.Parse(
         """
@@ -158,9 +167,9 @@ public sealed class AiArticleWritingService(IStructuredAiClient client) : IArtic
           "properties": {
             "title": { "type": "string" },
             "subtitle": { "type": ["string", "null"] },
-            "bodyMarkdown": { "type": "string" }
+            "paragraphs": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 4 }
           },
-          "required": ["title", "subtitle", "bodyMarkdown"],
+          "required": ["title", "subtitle", "paragraphs"],
           "additionalProperties": false
         }
         """)!;
@@ -169,16 +178,55 @@ public sealed class AiArticleWritingService(IStructuredAiClient client) : IArtic
         VerifiedArticleWritingRequest request,
         CancellationToken cancellationToken = default)
     {
+        var content = request.Content;
+        var (mainNews, otherNews) = StoryFacts.Split(content.ConfirmedClaims);
         var (output, model) = await client.GenerateAsync<ArticleTextOutput>(
             new AiRequest(
-                "Write original RPG and related game news in casual, natural English for enthusiasts. Use only the supplied confirmed claims. Do not invent quotes, dates, details, or statements; avoid clickbait and generic AI introductions. Explain why the news matters, distinguish facts from interpretation, and link to supplied sources. Write links only as Markdown links to the URLs in Sources. Outside those link targets, never write a web address, email address or domain name: write Famitsu, not Famitsu.com. Do not use HTML or put links in the title or subtitle. If PreviousRejection is set, it says why an earlier draft was refused; avoid that problem. Do not copy or closely paraphrase source articles. Keep the title and the subtitle under 200 characters each.",
-                JsonSerializer.Serialize(request.Content),
+                "Write a short news article for fans of RPGs and related games, in casual, natural English. The title and the first paragraph must be about mainNews. Put otherNews briefly in a later paragraph, or leave it out. Use only the facts in the data, which are confirmed. Do not invent quotes, dates, details, or statements. Write as an outside reporter, in the third person: never write 'we', 'us' or 'our'. In an official post those words mean the studio, so write 'the studio'. Use a studio name only if the data gives it, and never build one from the name of a game. Name the game that mainNews is about. sources lists the page each post appeared on, but its news can be about another game. Give the concrete details: what, when and where. Return one to four short paragraphs of plain text, without headings, lists or bold text. Leave out praise, opinions, advice to buy or play, closing remarks and remarks about why it matters. The site adds the source link itself, so do not mention sources, links or websites, and never write a web address, email address or domain name: write Famitsu, not Famitsu.com. Do not use HTML. If previousRejection is present, it says why an earlier draft was refused; avoid that problem. Do not copy or closely paraphrase the facts. Keep the title and the subtitle under 200 characters each.",
+                StoryFacts.Serialize(new
+                {
+                    // The title of a post is often not about its main news, and models follow it.
+                    originalTitle = content.ConfirmedClaims.Any(claim => claim.IsMainNews) ? null : content.OriginalTitle,
+                    mainNews,
+                    otherNews,
+                    sources = content.Sources.Select(source => new
+                    {
+                        page = source.Publisher ?? source.Title,
+                        date = source.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    }),
+                    content.PreviousRejection
+                }),
                 "article_draft",
                 Schema),
             cancellationToken);
-        var response = new ArticleWritingResponse(output.Title, output.Subtitle, output.BodyMarkdown, model);
+        var paragraphs = output.Paragraphs.Where(paragraph => !string.IsNullOrWhiteSpace(paragraph)).ToArray();
+        if (paragraphs.Length == 0)
+        {
+            throw new InvalidOperationException("The generated article has no text.");
+        }
 
+        var response = new ArticleWritingResponse(
+            output.Title,
+            output.Subtitle,
+            string.Join("\n\n", [.. paragraphs, FormatSources(content.Sources)]),
+            model);
         AiResponseValidator.ValidateArticleWritingResponse(response);
         return response;
+    }
+
+    // Labelled with the site, because a page title can hold Markdown or another web address.
+    private static string FormatSources(IReadOnlyCollection<ResearchSourceDto> sources)
+    {
+        var links = sources.Select(source =>
+        {
+            var url = new Uri(source.Url);
+            var site = url.IdnHost.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+                ? url.IdnHost[4..]
+                : url.IdnHost;
+            return url.AbsoluteUri.AsSpan().ContainsAny('(', ')')
+                ? $"[{site}](<{url.AbsoluteUri}>)"
+                : $"[{site}]({url.AbsoluteUri})";
+        });
+        return $"{(sources.Count == 1 ? "Source" : "Sources")}: {string.Join(", ", links)}";
     }
 }

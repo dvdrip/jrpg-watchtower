@@ -480,7 +480,11 @@ public sealed class NewsProcessingService(
             new StoryResearchRequest(item.Title, item.Description, primaryUrl ?? item.OriginalUrl)
             {
                 IsOfficialPost = IsOfficialPost(item.Sources, newsSources),
-                PublishedAt = item.PublishedAt
+                PublishedAt = item.PublishedAt,
+                Publisher = string.Join(", ", newsSources
+                    .Where(source => item.Sources.Any(itemSource => itemSource.NewsSourceId == source.Id))
+                    .Select(source => source.Name)
+                    .Order(StringComparer.Ordinal))
             },
             cancellationToken);
         var verification = VerificationPolicy.Evaluate(
