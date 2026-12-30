@@ -22,6 +22,9 @@ public class UpcomingGame
     public CombatStyle Combat { get; set; }
     public bool HasParty { get; set; }
     public string? PartyQuote { get; set; }
+    public string? PartySize { get; set; }
+    public bool HasRecruiting { get; set; }
+    public string? RecruitCount { get; set; }
     public bool HasTownBuilding { get; set; }
     public string? TownBuildingQuote { get; set; }
     public string Players { get; set; } = string.Empty;

@@ -31,6 +31,12 @@ function Feature({ present, quote }: { present: boolean; quote: string | null })
   return present ? 'Yes' : 'See quote';
 }
 
+function partySize(game: BoardGame) {
+  if (game.partySize) return game.partySize;
+  if (game.hasParty) return 'Size not stated';
+  return <Feature present={false} quote={game.partyQuote} />;
+}
+
 interface QuestProps<T extends BoardGame> {
   game: T;
   headline: ReactNode;
@@ -66,9 +72,11 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
         </div>
         <div>
           <dt>Party</dt>
-          <dd>
-            <Feature present={game.hasParty} quote={game.partyQuote} />
-          </dd>
+          <dd>{partySize(game)}</dd>
+        </div>
+        <div>
+          <dt>Recruiting</dt>
+          <dd>{game.recruitCount ?? <Feature present={game.hasRecruiting} quote={null} />}</dd>
         </div>
         <div>
           <dt>Town building</dt>

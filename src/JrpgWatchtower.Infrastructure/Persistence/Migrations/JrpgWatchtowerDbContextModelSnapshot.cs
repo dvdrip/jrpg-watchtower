@@ -437,6 +437,9 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HasParty")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("HasRecruiting")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("HasTownBuilding")
                         .HasColumnType("bit");
 
@@ -460,6 +463,10 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("PartySize")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Players")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -470,6 +477,10 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PreviousReleasePrecision")
                         .HasColumnType("int");
+
+                    b.Property<string>("RecruitCount")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTimeOffset?>("ReleaseChangedAt")
                         .HasColumnType("datetimeoffset");
