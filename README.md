@@ -97,6 +97,8 @@ Point the API, the worker and `dotnet ef` at it in each terminal, with your own 
 $env:ConnectionStrings__TavernBoard = "Server=localhost,1433;Database=TavernBoard;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True"
 ```
 
+In that terminal, run the three commands from [Set up](#set-up) to create the database. Run them again after an update that adds migrations.
+
 **Database, API and dashboard**:
 
 ```powershell
