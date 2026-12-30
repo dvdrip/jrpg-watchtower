@@ -32,8 +32,8 @@ function BoardMark() {
     <svg className="board-mark" viewBox="-28 0 152 104" aria-hidden="true">
       <path fill="none" stroke="#8b8478" strokeWidth="4" strokeLinecap="round" d="M-24 6h144" />
       <path fill="none" stroke="#8b8478" strokeWidth="2.5" d="M22 7v23M74 7v23" />
-      <path fill="#7b5230" stroke="#38220f" strokeWidth="3" strokeLinejoin="round" d="M14 30h68v36c0 16-16 26-34 34C30 92 14 82 14 66z"/>
-      <path fill="none" stroke="#5c3a1e" strokeWidth="2" d="M31 32v55M48 32v64M65 32v55"/>
+      <path fill="#2f5c34" stroke="#14261a" strokeWidth="3" strokeLinejoin="round" d="M14 30h68v36c0 16-16 26-34 34C30 92 14 82 14 66z"/>
+      <path fill="none" stroke="#234827" strokeWidth="2" d="M31 32v55M48 32v64M65 32v55"/>
       <path fill="none" stroke="#dda63f" strokeWidth="3" strokeLinejoin="round" d="M19 35h58v30c0 13-13 21-29 28-16-7-29-15-29-28z"/>
       <path fill="#f0e2bf" stroke="#7a6136" strokeWidth="1.5" strokeLinejoin="round" d="m31 43 35-2 1 35-6 5-29 1z"/>
       <path stroke="#7a6136" strokeWidth="2" d="M37 66h12M37 72h9"/>

@@ -1,26 +1,26 @@
-/* Dark oak walls with parchment notices on them. Colours on parchment are set further down. */
+/* Mossy flagstones with parchment laid on them. Colours on parchment are set further down. */
 :root {
   color-scheme: dark;
 
-  --bg: #1e1510;
-  --panel: #2c2018;
-  --line: #4d3b2c;
-  --control-line: #a1875f;
-  --text: #f2e6cd;
-  --muted: #c7b28f;
-  --link: #ecc26e;
-  --focus: #f5c661;
+  --bg: #20281f;
+  --panel: #1b271e;
+  --line: #46543f;
+  --control-line: #a3a472;
+  --text: #f4efd6;
+  --muted: #cdcda6;
+  --link: #e9cf74;
+  --focus: #f7d766;
 
-  --rail: #150e0a;
-  --rail-text: #eadcc0;
-  --rail-muted: #b89f78;
-  --lamp: #dda63f;
+  --rail: #13221a;
+  --rail-text: #ece6c8;
+  --rail-muted: #b5bd92;
+  --lamp: #dcae45;
   --lamp-edge: #7a4b00;
-  --wax: #97271b;
+  --wax: #a5301c;
 
   --primary: #dda63f;
   --primary-text: #21150a;
-  --danger: #97271b;
+  --danger: #a5301c;
   --danger-text: #fff1da;
 
   --ok: #a5d08f;
@@ -28,7 +28,7 @@
   --warn: #f0bd62;
   --bad: #ffa28c;
 
-  --parchment: #e9d9b4;
+  --parchment: #e0d8b2;
   --sans: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, serif;
   --sign: var(--sans);
   --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
@@ -42,7 +42,7 @@
 
 body {
   margin: 0;
-  background: var(--bg) url('/planks.svg') top left / 60rem auto;
+  background: var(--bg) url('/flagstones.svg') top left / 48rem auto;
   color: var(--text);
   font: 1rem/1.45 var(--sans);
   overflow-wrap: anywhere;
@@ -117,18 +117,18 @@ dialog {
   color-scheme: light;
 
   --panel: var(--parchment);
-  --line: #c8b081;
-  --control-line: #7a6136;
-  --text: #2a1c10;
-  --muted: #5b442a;
-  --link: #7a1f14;
-  --focus: #7a1f14;
-  --primary: #6f1d14;
-  --primary-text: #fff1da;
-  --ok: #2d5720;
-  --busy: #234f75;
-  --warn: #6b4200;
-  --bad: #972014;
+  --line: #bcb384;
+  --control-line: #5c5e33;
+  --text: #20261a;
+  --muted: #43462a;
+  --link: #7a2812;
+  --focus: #7a2812;
+  --primary: #28502e;
+  --primary-text: #fbf6df;
+  --ok: #254d1a;
+  --busy: #1d4568;
+  --warn: #613b00;
+  --bad: #8a1a10;
 
   background: var(--panel);
   color: var(--text);
@@ -141,7 +141,7 @@ dialog {
 .ledger,
 .quest {
   border-radius: 3px;
-  box-shadow: inset 0 0 1.75rem rgb(124 84 34 / 28%), 0 0.25rem 0.75rem rgb(0 0 0 / 45%);
+  box-shadow: inset 0 0 1.75rem rgb(96 98 42 / 28%), 0 0.25rem 0.75rem rgb(0 0 0 / 45%);
 }
 
 .muted {
@@ -181,9 +181,16 @@ html {
   height: 100vh;
   padding: 1.25rem 0;
   overflow-y: auto;
-  border-right: 3px solid #3a2a1d;
-  background: var(--rail);
+  border-right: 3px solid #5a5630;
+  background: var(--rail) url('/foliage.svg') bottom center / 100% auto no-repeat;
   color: var(--rail-text);
+}
+
+/* Keeps the leaves from sitting behind the links in a short window. */
+@media (max-height: 48rem) {
+  .rail {
+    background-image: none;
+  }
 }
 
 .brand {
@@ -230,8 +237,9 @@ html {
 }
 
 .rail nav a.active {
-  background: var(--parchment);
-  color: #2a1c10;
+  background: #655916;
+  box-shadow: inset 0 1px #d8cd8c, inset 0 -1px #d8cd8c;
+  color: #fffae3;
   font-weight: 600;
 }
 
@@ -246,6 +254,10 @@ html {
   background: var(--wax);
   box-shadow: inset 0 0 0 2px var(--parchment);
   content: '';
+}
+
+.rail nav a.active:focus-visible {
+  outline-color: #fffae3;
 }
 
 .menu-button {
@@ -281,7 +293,7 @@ main section {
 
 .page-header h1 {
   max-width: 48rem;
-  text-shadow: 0 0 0.25rem #1e1510, 0 0 0.5rem #1e1510;
+  text-shadow: 0 0 0.25rem #13221a, 0 0 0.5rem #13221a;
 }
 
 .back {
@@ -485,10 +497,6 @@ main .ledger {
   font-variant-numeric: tabular-nums;
 }
 
-.table .col-fact {
-  min-width: 8rem;
-}
-
 .quests {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
@@ -496,6 +504,24 @@ main .ledger {
   margin-top: 1.25rem;
   padding: 0;
   list-style: none;
+}
+
+/* Windows contrast themes drop backgrounds and shadows. */
+@media (forced-colors: active) {
+  body,
+  main,
+  .rail {
+    background-image: none;
+  }
+
+  .table,
+  .state,
+  .markdown,
+  .pipeline,
+  .ledger,
+  .quest {
+    border: 1px solid;
+  }
 }
 
 .quest {
@@ -525,7 +551,7 @@ main .ledger {
   width: 100%;
   height: auto;
   margin-bottom: 0.75rem;
-  border: 2px solid #4a3318;
+  border: 2px solid #3f4426;
   background: var(--line);
 }
 
@@ -774,7 +800,7 @@ dialog {
   max-height: calc(100dvh - 1.5rem);
   padding: 1.5rem;
   overflow-y: auto;
-  border: 3px solid #4a3318;
+  border: 3px solid #3f4426;
 }
 
 dialog::backdrop {
@@ -1041,7 +1067,8 @@ dialog form > p {
 
   .rail {
     border-right: 0;
-    border-bottom: 3px solid #3a2a1d;
+    border-bottom: 3px solid #5a5630;
+    background-image: none;
   }
 
   .rail nav {

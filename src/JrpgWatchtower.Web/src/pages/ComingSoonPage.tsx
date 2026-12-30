@@ -70,9 +70,9 @@ function Quest({ game, busy, failed, onHide }: QuestProps) {
       {game.imageUrl && (
         <img className="game-art" src={game.imageUrl} alt="" width={460} height={215} loading="lazy" referrerPolicy="no-referrer" />
       )}
-      <h2 id={titleId}>
+      <h2>
         <a href={`https://store.steampowered.com/app/${game.steamAppId}`} target="_blank" rel="noopener noreferrer">
-          {game.title}
+          <span id={titleId}>{game.title}</span>
           <span className="visually-hidden"> (opens Steam in a new tab)</span>
         </a>
       </h2>
@@ -88,7 +88,7 @@ function Quest({ game, busy, failed, onHide }: QuestProps) {
           </dd>
         </div>
         <div>
-          <dt>Party</dt>
+          <dt>Party and characters</dt>
           <dd>
             <Feature present={game.hasParty} label="Yes" quote={game.partyQuote} />
           </dd>
