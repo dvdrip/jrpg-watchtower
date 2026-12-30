@@ -61,6 +61,10 @@ h3 {
   line-height: 1.2;
 }
 
+code {
+  font: inherit;
+}
+
 h1 {
   font-size: 2.25rem;
   text-wrap: balance;
@@ -967,10 +971,6 @@ dialog form > p {
     line-height: 1.25;
   }
 
-  .station-name {
-    font-size: 1rem;
-  }
-
   ol.line .station:not(:last-child)::after {
     top: calc(50% + 0.5rem);
     left: calc(0.75rem - 1px);
@@ -1015,6 +1015,10 @@ dialog form > p {
     color: var(--muted);
     content: attr(data-label);
     font-size: 1rem;
+  }
+
+  .table tbody th {
+    font-size: 1.125rem;
   }
 
   .table .col-number {
