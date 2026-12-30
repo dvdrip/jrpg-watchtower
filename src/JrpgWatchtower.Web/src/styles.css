@@ -513,11 +513,11 @@ main .ledger {
   list-style: none;
 }
 
-/* Cards side by side share these 10 rows, so their details line up. */
+/* Cards side by side share these 9 rows, so their details line up. */
 .quests > li,
 .quest {
   display: grid;
-  grid-row: span 10;
+  grid-row: span 9;
   grid-template-rows: subgrid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -529,6 +529,11 @@ main .ledger {
 .quest {
   position: relative;
   padding: 1.25rem 1rem 1rem;
+}
+
+/* Hide shares the date's row, so both need the same column. */
+.quest > * {
+  grid-column: 1;
 }
 
 /* The nail that holds the notice. */
@@ -566,28 +571,24 @@ main .ledger {
 .quest-release {
   grid-row: 3;
   margin: 0.25rem 0 0.75rem;
+  padding-right: 4.5rem;
   color: var(--link);
   font-size: 1.125rem;
 }
 
-.quest > .sub {
-  grid-row: 4;
-}
-
 .quest dl {
   display: grid;
-  grid-row: 5 / span 4;
+  grid-row: 4 / span 4;
   grid-template-rows: subgrid;
-  margin: 0.75rem 0;
+  margin-bottom: 0.75rem;
   border-top: 1px solid var(--line);
 }
 
 .quest dl > div {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
-  align-content: start;
-  gap: 0.25rem 0.75rem;
-  padding: 0.375rem 0;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -595,17 +596,22 @@ main .ledger {
   color: var(--muted);
 }
 
-.quest .quote {
-  grid-column: 1 / -1;
+.quest-text {
+  grid-row: 8;
+}
+
+.quest-text p + p {
+  margin-top: 0.5rem;
 }
 
 .quest .button {
-  grid-row: 9;
+  grid-row: 3;
+  align-self: start;
   justify-self: end;
 }
 
 .quest .field-error {
-  grid-row: 10;
+  grid-row: 9;
 }
 
 .list-note {
