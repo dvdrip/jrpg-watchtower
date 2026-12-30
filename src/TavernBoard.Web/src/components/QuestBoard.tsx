@@ -101,10 +101,6 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
             <Feature present={game.hasTownBuilding} quote={game.townBuildingQuote} />
           </dd>
         </div>
-        <div>
-          <dt>Players</dt>
-          <dd>{game.players || <span className="muted">Not stated</span>}</dd>
-        </div>
       </dl>
       {(game.summary || game.partyQuote || game.townBuildingQuote) && (
         // Closed at first: store text can give away story.
