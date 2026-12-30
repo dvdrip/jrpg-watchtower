@@ -206,7 +206,7 @@ function Overview({ summary }: { summary: DashboardSummary }) {
         <Ledger
           title="On watch"
           rows={[
-            { key: 'watchlist', label: 'Active watchlist entries', count: summary.activeWatchlistEntries, to: '/watchlist' },
+            { key: 'watchlist', label: 'Active watchlist', count: summary.activeWatchlistEntries, to: '/watchlist' },
             { key: 'sources', label: 'Active sources', count: summary.activeSources, to: '/sources' },
             { key: 'news', label: 'News items', count: summary.totalNewsItems, to: '/news' },
             { key: 'today', label: 'Found in the last 24 hours', count: summary.discoveredLast24Hours },
