@@ -80,6 +80,7 @@ public sealed class SteamStoreClient(HttpClient httpClient)
 public sealed record SteamStoreItem(
     int Appid,
     int Success,
+    int Type,
     string? Name,
     SteamBasicInfo? BasicInfo,
     SteamRelease? Release,

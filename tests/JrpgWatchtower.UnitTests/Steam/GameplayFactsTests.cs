@@ -14,6 +14,7 @@ public class GameplayFactsTests
     [InlineData("RPG,Action", "", CombatStyle.Action)]
     [InlineData("RPG,Action,Turn-Based Combat", "", CombatStyle.TurnBased)]
     [InlineData("RPG", "Blends turn-based and real-time combat.", CombatStyle.TurnBasedAndAction)]
+    [InlineData("RPG,Action", "This is not a turn-based game.", CombatStyle.Action)]
     [InlineData("RPG,Life Sim", "A witch life-sim.", CombatStyle.NotStated)]
     public void Read_FindsTheCombatStyle(string tags, string summary, CombatStyle expected) =>
         Assert.Equal(expected, Read("", tags, summary).Combat);
@@ -50,6 +51,10 @@ public class GameplayFactsTests
     [InlineData("[p]Rebuild the town of [b]Emberville[/b][/p]", "", true, "Rebuild the town of Emberville")]
     [InlineData("Features base building and fishing. Build your own base in the city.", "", true, "Build your own base in the city.")]
     [InlineData("", "Base Building", true, null)]
+    [InlineData("Manage to escape the castle before dawn.", "", false, null)]
+    [InlineData("Develop your character and save the kingdom.", "", false, null)]
+    [InlineData("Upgrade your weapons in every town.", "", false, null)]
+    [InlineData("Upgrade your weapons in the city.", "", false, null)]
     [InlineData("The heroes stand up to restore the village.", "", false, null)]
     public void Read_FindsTownBuilding(string description, string tags, bool expected, string? quote)
     {
@@ -58,6 +63,29 @@ public class GameplayFactsTests
         Assert.Equal(expected, facts.HasTownBuilding);
         Assert.Equal(quote, facts.TownBuildingQuote);
     }
+
+    [Theory]
+    [InlineData("No party members, no help: you are alone.")]
+    [InlineData("A solo adventure with no recruitable characters.")]
+    [InlineData("You are a fresh recruit in the royal army.")]
+    [InlineData("We are still recruiting actors for the competition.")]
+    public void Read_DoesNotClaimAParty(string description)
+    {
+        var facts = Read(description);
+
+        Assert.False(facts.HasParty);
+        Assert.Null(facts.PartyQuote);
+    }
+
+    [Theory]
+    [InlineData("A bullet hell, turn-based RPG.", CombatStyle.TurnBased)]
+    [InlineData("Unlike a turn-based game, you never wait.", CombatStyle.Action)]
+    public void Read_ChecksTheDescriptionBeforeTrustingALooseActionTag(string description, CombatStyle expected) =>
+        Assert.Equal(expected, Read(description, "RPG,Action").Combat);
+
+    [Fact]
+    public void Read_RemovesListMarkup() =>
+        Assert.Equal("Recruit four heroes", Read("[list][*]Recruit four heroes[/*][*]Explore[/*][/list]").PartyQuote);
 
     [Fact]
     public void Read_LeavesWhatIsNotSaidUnstated() =>

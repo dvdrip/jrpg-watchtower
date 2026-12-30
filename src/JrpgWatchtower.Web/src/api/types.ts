@@ -196,8 +196,7 @@ export interface ArticleDetail extends ArticleListItem {
 
 export type ReleasePrecision = 'Unknown' | 'Year' | 'Quarter' | 'Month' | 'Day';
 
-export const COMBAT_STYLES = ['TurnBased', 'TacticalTurnBased', 'Action', 'TurnBasedAndAction', 'NotStated'] as const;
-export type CombatStyle = (typeof COMBAT_STYLES)[number];
+export type CombatStyle = 'NotStated' | 'TurnBased' | 'TacticalTurnBased' | 'Action' | 'TurnBasedAndAction';
 
 export interface UpcomingGame {
   id: string;

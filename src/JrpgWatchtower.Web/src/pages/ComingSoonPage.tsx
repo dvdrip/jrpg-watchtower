@@ -1,15 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { upcomingGamesQuery } from '../api/queries.ts';
-import { COMBAT_STYLES, type CombatStyle, type UpcomingGame } from '../api/types.ts';
+import type { CombatStyle, UpcomingGame } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
-import { ExternalLink } from '../components/ExternalLink.tsx';
 import { FilterCheckbox, FilterSelect } from '../components/Filters.tsx';
 import { EmptyState, Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
 import { enumLabel, formatRelative, plural } from '../lib/format.ts';
 import { formatRelease } from '../lib/release.ts';
+import { useListParams } from '../lib/useListParams.ts';
 import { useNow } from '../lib/useNow.ts';
+
+const FILTERS = { combat: ['TurnBased', 'Tactical', 'Action'], party: ['true'], dated: ['true'] } as const;
+
+// A game that mixes both kinds of combat belongs under each of them.
+const COMBAT_FILTERS: Record<(typeof FILTERS.combat)[number], readonly CombatStyle[]> = {
+  TurnBased: ['TurnBased', 'TacticalTurnBased', 'TurnBasedAndAction'],
+  Tactical: ['TacticalTurnBased'],
+  Action: ['Action', 'TurnBasedAndAction'],
+};
 
 const COMBAT_LABELS: Partial<Record<CombatStyle, string>> = {
   TurnBased: 'Turn-based',
@@ -39,7 +47,7 @@ function Feature({ present, label, quote }: { present: boolean; label: string; q
   if (!present && !quote) return <span className="muted">Not stated</span>;
   return (
     <>
-      {present && label}
+      {present ? label : 'Characters'}
       {quote && <p className="sub">“{quote}”</p>}
     </>
   );
@@ -51,14 +59,18 @@ const COLUMNS: Column<UpcomingGame>[] = [
     className: 'col-wide',
     cell: (game) => (
       <>
-        <ExternalLink href={`https://store.steampowered.com/app/${game.steamAppId}`}>{game.title}</ExternalLink>
-        {game.summary && <p className="sub">{game.summary}</p>}
+        <a href={`https://store.steampowered.com/app/${game.steamAppId}`} target="_blank" rel="noopener noreferrer">
+          {game.title}
+          <span className="visually-hidden"> (opens Steam in a new tab)</span>
+        </a>
+        {game.summary && <p className="sub clamp">{game.summary}</p>}
       </>
     ),
   },
-  { header: 'Release', cell: (game) => <Release game={game} /> },
+  { header: 'Release', className: 'col-fact', cell: (game) => <Release game={game} /> },
   {
     header: 'Combat',
+    className: 'col-fact',
     cell: (game) =>
       game.combat === 'NotStated' ? <span className="muted">Not stated</span> : combatLabel(game.combat),
   },
@@ -72,14 +84,12 @@ const COLUMNS: Column<UpcomingGame>[] = [
     className: 'col-wide',
     cell: (game) => <Feature present={game.hasTownBuilding} label="Yes" quote={game.townBuildingQuote} />,
   },
-  { header: 'Players', cell: (game) => game.players || <span className="muted">Not stated</span> },
+  { header: 'Players', className: 'col-fact', cell: (game) => game.players || <span className="muted">Not stated</span> },
 ];
 
 export function ComingSoonPage() {
   const query = useQuery(upcomingGamesQuery());
-  const [combat, setCombat] = useState('');
-  const [partyOnly, setPartyOnly] = useState(false);
-  const [datedOnly, setDatedOnly] = useState(false);
+  const { filters, setFilters } = useListParams(FILTERS);
 
   return (
     <Page title="Coming soon">
@@ -89,32 +99,36 @@ export function ComingSoonPage() {
             return (
               <EmptyState title="No upcoming games yet">
                 <p>
-                  Set <code>Steam:WishlistId</code> in the worker to follow a public Steam wishlist. The list updates
-                  every hour.
+                  Set <code>Steam:WishlistId</code> in the worker to follow a Steam wishlist. If it is already set, check
+                  that the wishlist is public and has unreleased RPGs. The list updates every hour.
                 </p>
               </EmptyState>
             );
           }
           const shown = games.filter(
             (game) =>
-              (!combat || game.combat === combat) &&
-              (!partyOnly || game.hasParty) &&
-              (!datedOnly || game.releaseDate !== null),
+              (!filters.combat || COMBAT_FILTERS[filters.combat].includes(game.combat)) &&
+              (!filters.party || game.hasParty) &&
+              (!filters.dated || game.releaseDate !== null),
           );
           return (
             <>
               <div className="filters">
                 <FilterSelect
                   label="Combat"
-                  value={combat}
-                  options={COMBAT_STYLES}
-                  optionLabel={(option) => combatLabel(option as CombatStyle)}
-                  onChange={setCombat}
+                  value={filters.combat}
+                  options={FILTERS.combat}
+                  optionLabel={(option) => (option === 'TurnBased' ? 'Turn-based' : option)}
+                  onChange={(value) => setFilters({ combat: value })}
                 />
-                <FilterCheckbox label="Party only" checked={partyOnly} onChange={setPartyOnly} />
-                <FilterCheckbox label="Has a date" checked={datedOnly} onChange={setDatedOnly} />
+                <FilterCheckbox label="Party only" checked={filters.party === 'true'}
+                  onChange={(checked) => setFilters({ party: checked ? 'true' : '' })}
+                />
+                <FilterCheckbox label="Has a date" checked={filters.dated === 'true'}
+                  onChange={(checked) => setFilters({ dated: checked ? 'true' : '' })}
+                />
               </div>
-              <p className="muted" role="status">
+              <p className="muted list-note" role="status">
                 {plural(shown.length, 'game')}, read from Steam store pages and player tags
               </p>
               {shown.length === 0 ? (

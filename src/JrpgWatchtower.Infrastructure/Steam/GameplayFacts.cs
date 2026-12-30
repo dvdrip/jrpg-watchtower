@@ -27,7 +27,9 @@ public sealed partial record GameplayFacts(
 
     public static GameplayFacts Read(IReadOnlySet<string> tags, string summary, string description)
     {
-        var sentences = Sentences(description).Where(sentence => !ExtrasRegex().IsMatch(sentence)).ToList();
+        var sentences = Sentences(description)
+            .Where(sentence => !ExtrasRegex().IsMatch(sentence) && !NegatedRegex().IsMatch(sentence))
+            .ToList();
         var partyQuote = sentences
             .Select(sentence => (Sentence: sentence, Score: PartyScore(sentence)))
             .Where(item => item.Score > 0)
@@ -37,15 +39,17 @@ public sealed partial record GameplayFacts(
             ?? sentences.FirstOrDefault(TownBuildingRegex().IsMatch);
 
         return new GameplayFacts(
-            ReadCombat(tags, summary),
-            tags.Contains("Party-Based RPG") || sentences.Any(PartyRegex().IsMatch),
+            ReadCombat(tags, summary, sentences),
+            tags.Contains("Party-Based RPG") || sentences.Any(sentence =>
+                PartyRegex().IsMatch(sentence) || RecruitRegex().IsMatch(sentence)),
             partyQuote,
             townQuote is not null || TownTags.Any(tags.Contains),
             townQuote);
     }
 
-    private static CombatStyle ReadCombat(IReadOnlySet<string> tags, string summary)
+    private static CombatStyle ReadCombat(IReadOnlySet<string> tags, string summary, List<string> description)
     {
+        summary = string.Join(' ', Sentences(summary).Where(sentence => !NegatedRegex().IsMatch(sentence)));
         var turnBased = TurnBasedTags.Any(tags.Contains) || TurnBasedRegex().IsMatch(summary);
         var action = ActionTags.Any(tags.Contains) || ActionRegex().IsMatch(summary);
         return (turnBased, action) switch
@@ -55,6 +59,7 @@ public sealed partial record GameplayFacts(
             (true, false) when TacticalTags.Count(tags.Contains) >= 2 => CombatStyle.TacticalTurnBased,
             (true, false) => CombatStyle.TurnBased,
             (false, true) => CombatStyle.Action,
+            _ when description.Any(TurnBasedRegex().IsMatch) => CombatStyle.TurnBased,
             _ => tags.Contains("Action") ? CombatStyle.Action : CombatStyle.NotStated
         };
     }
@@ -72,7 +77,7 @@ public sealed partial record GameplayFacts(
             .ToList();
     }
 
-    [GeneratedRegex(@"\[/?(?:p|h\d|br|list|olist|\*|li|tr|td|th|table|img|video)\b[^\]]*\]|\[\*\]", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\[/?(?:p|h\d|br|list|olist|li|tr|td|th|table|img|video)\b[^\]]*\]|\[/?\*\]", RegexOptions.IgnoreCase)]
     private static partial Regex BlockTagRegex();
 
     [GeneratedRegex(@"\[/?[a-z][^\]]*\]", RegexOptions.IgnoreCase)]
@@ -95,21 +100,28 @@ public sealed partial record GameplayFacts(
         RegexOptions.IgnoreCase)]
     private static partial Regex CharacterCountRegex();
 
-    [GeneratedRegex(@"\brecruit(?:s|ed|ing|able)?\b|\bparty of\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"\brecruit(?:s|ed|ing|able)?\b[^.!?,]{0,30}\b(?:characters?|heroes|companions?|allies|mercenaries|members|party|stars|fighters|warriors|adventurers)\b|\b(?:characters|heroes|companions|allies)\b[^.!?,]{0,10}\brecruited\b|\bparty of\b",
+        RegexOptions.IgnoreCase)]
     private static partial Regex RecruitRegex();
 
     [GeneratedRegex(
-        @"\brecruit(?:s|ed|ing|able)?\b|\bparty (?:of|members?)\b|\byour party\b|\b(?:your|his|her|their) companions\b",
+        @"\bparty members?\b|\byour party\b|\b(?:your|his|her|their) companions\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex PartyRegex();
 
     [GeneratedRegex(
-        @"\b(?:build|building|rebuild|rebuilding|expand|upgrade|develop|manage)\b[^.!?]{0,40}\b(?:town|village|city|base|castle|headquarters|settlement|homestead|kingdom)\b",
+        @"\b(?:re)?(?:build|building|expand|upgrade|develop|manage|customi[sz]e)(?: up)? (?:your|the|a|an|their|his|her)(?: (?!(?:in|at|and|for|from|to|with|of)\b)[\w'’-]+){0,2} (?:town|village|city|base|castle|headquarters|settlement|homestead|kingdom)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex TownRegex();
 
     [GeneratedRegex(@"\b(?:base|town|city|castle)[- ]building\b", RegexOptions.IgnoreCase)]
     private static partial Regex TownBuildingRegex();
+
+    [GeneratedRegex(
+        @"\b(?:no|not|without|never|unlike)\b[^.!?,]{0,25}\b(?:party|companions?|recruit\w*|allies|characters|heroes|turn[- ]based|real[- ]time|action|town|village|city|base|castle)\b",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex NegatedRegex();
 
     // Store pages list costumes and bonus items that mention characters.
     [GeneratedRegex(@"\b(?:packs?|DLC|outfits?|costumes?|badges?|bonus(?:es)?|edition|pre-?orders?|downloaded)\b", RegexOptions.IgnoreCase)]
