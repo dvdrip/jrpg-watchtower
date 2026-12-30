@@ -191,7 +191,7 @@ export function NewsDetailPage() {
   const query = useQuery(newsDetailQuery(id));
   return (
     <Page title={query.data?.title.trim() || 'News item'} before={<BackLink list="/news">News</BackLink>}>
-      <QueryView query={query}>{(item) => <NewsItem item={item} />}</QueryView>
+      <QueryView query={query} singleRecord>{(item) => <NewsItem item={item} />}</QueryView>
     </Page>
   );
 }
