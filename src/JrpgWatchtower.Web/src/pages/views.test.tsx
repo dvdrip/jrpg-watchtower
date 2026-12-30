@@ -63,6 +63,7 @@ describe('Coming soon data', () => {
     ...data.upcomingGame,
     id: 'upcoming-2',
     title: 'The Witcher 4',
+    imageUrl: null,
     releaseDate: null,
     releasePrecision: 'Unknown',
     previousReleaseDate: null,
@@ -82,7 +83,9 @@ describe('Coming soon data', () => {
     expect(row).toHaveTextContent('Turn-based');
     expect(row).toHaveTextContent('“Recruit over twenty allies”');
     expect(within(row).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
+    expect(row.querySelector('img')).toHaveAttribute('src', data.upcomingGame.imageUrl);
     const other = screen.getByRole('row', { name: /The Witcher 4/ });
+    expect(other.querySelector('img')).toBeNull();
     expect(other).toHaveTextContent('No date yet');
     expect(within(other).getAllByText('Not stated')).toHaveLength(2);
   });
@@ -100,6 +103,33 @@ describe('Coming soon data', () => {
     await user.selectOptions(screen.getByLabelText('Combat'), 'Action');
     expect(titles()).toEqual(['Mixed', 'Brawler']);
     expect(url()).toBe('/coming-soon?combat=Action');
+  });
+
+  it('hides a game and brings it back', async () => {
+    let isHidden = false;
+    server.use(
+      http.get('/api/upcoming-games', () => HttpResponse.json([{ ...data.upcomingGame, isHidden }, undated])),
+      http.put('/api/upcoming-games/upcoming-1/hidden', async ({ request }) => {
+        ({ isHidden } = (await request.json()) as { isHidden: boolean });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/coming-soon');
+    await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Romancing/ })).not.toBeInTheDocument());
+    await user.click(screen.getByLabelText('Hidden games'));
+    expect(screen.queryByRole('row', { name: /Witcher/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show Romancing SaGa 3' }));
+    expect(await screen.findByText('No games match these filters')).toBeInTheDocument();
+  });
+
+  it('says when hiding a game fails', async () => {
+    get('/upcoming-games', [data.upcomingGame]);
+    server.use(http.put('/api/upcoming-games/upcoming-1/hidden', () => HttpResponse.error()));
+    const { user } = renderApp('/coming-soon');
+    await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that");
+    expect(screen.getByRole('row', { name: /Romancing/ })).toBeInTheDocument();
   });
 
   it('filters by combat, party and date', async () => {
