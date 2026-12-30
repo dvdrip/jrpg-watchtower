@@ -43,6 +43,32 @@ public class UpcomingGamesServiceTests : PipelineTest
     }
 
     [SqlFact]
+    public async Task Refresh_FillsInWhatSteamLeavesOut()
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Eternal Anima", March3, "date_full");
+        steam.Items[2593290] = Item(2593290, "Dragon's Dogma 2", March3, "date_full");
+        steam.Items[1173820] = Item(1173820, "Final Fantasy VI", March3, "date_full");
+        steam.Items[2358720] = Item(2358720, "Wukong", March3, "date_full");
+
+        var games = await RefreshAsync(steam);
+
+        Assert.Equal(["Dragon's Dogma 2", "Eternal Anima", "Final Fantasy VI", "Wukong"], games.Select(game => game.Title));
+        Assert.Equal("You + 3", games[0].PartySize);
+        Assert.True(games[0].HasParty);
+        Assert.True(games[0].HasRecruiting);
+        Assert.Equal("7", games[0].RecruitCount);
+        Assert.False(games[0].IsRecruitCountSpoiler);
+        Assert.Null(games[1].PartySize);
+        Assert.Null(games[1].HasTownBuilding);
+        Assert.True(games[2].IsRecruitCountSpoiler);
+        Assert.Equal("Solo", games[3].PartySize);
+        Assert.False(games[3].HasParty);
+        Assert.False(games[3].HasRecruiting);
+        Assert.Null(games[3].RecruitCount);
+    }
+
+    [SqlFact]
     public async Task Refresh_RemembersTheOldDateWhenItMoves()
     {
         var steam = new FakeSteam();

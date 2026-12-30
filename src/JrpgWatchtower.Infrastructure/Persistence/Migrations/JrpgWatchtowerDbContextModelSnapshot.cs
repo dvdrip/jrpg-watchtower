@@ -437,10 +437,10 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HasParty")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasRecruiting")
+                    b.Property<bool?>("HasRecruiting")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasTownBuilding")
+                    b.Property<bool?>("HasTownBuilding")
                         .HasColumnType("bit");
 
                     b.Property<string>("ImageUrl")
@@ -451,6 +451,9 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsHidden")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRecruitCountSpoiler")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsReleased")
