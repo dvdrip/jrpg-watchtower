@@ -148,6 +148,8 @@ To retry a `Failed` article, check on Substack that the post does not exist, the
 
 The publish flow has not been tested against a live Substack account.
 
-The DotGothic16 font has its own license, the [SIL Open Font License](src/JrpgWatchtower.Web/public/fonts/DotGothic16-LICENSE.txt).
+## License
+
+The code is under the [MIT License](LICENSE). The DotGothic16 font has its own, the [SIL Open Font License](src/JrpgWatchtower.Web/public/fonts/DotGothic16-LICENSE.txt).
 
 The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0).

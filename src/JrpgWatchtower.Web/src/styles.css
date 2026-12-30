@@ -62,6 +62,10 @@ h3 {
   line-height: 1.2;
 }
 
+code {
+  font: inherit;
+}
+
 h1 {
   font-size: 2.25rem;
   text-wrap: balance;
@@ -98,7 +102,7 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* The scene behind these buttons has a bright doorway. */
+/* Keeps the focus ring clear of the trees behind these buttons. */
 .page-header .button:focus-visible {
   box-shadow: 0 0 0 7px #1a1306;
 }
@@ -509,35 +513,6 @@ main .ledger {
   list-style: none;
 }
 
-/* Windows contrast themes drop backgrounds and shadows. */
-@media (forced-colors: active) {
-  .shell,
-  main,
-  .rail {
-    background-image: none;
-  }
-
-  .table,
-  .state,
-  .markdown,
-  .pipeline,
-  .ledger,
-  .quest {
-    border: 1px solid;
-  }
-
-  .table,
-  .state,
-  .notice,
-  .markdown,
-  .pipeline,
-  .ledger,
-  .quest,
-  dialog {
-    background-image: none;
-  }
-}
-
 .quest {
   position: relative;
   display: flex;
@@ -603,13 +578,6 @@ main .ledger {
 .quest .button {
   align-self: end;
   margin-top: auto;
-}
-
-.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
 }
 
 .list-note {
@@ -965,10 +933,6 @@ dialog form > p {
     line-height: 1.25;
   }
 
-  .station-name {
-    font-size: 1rem;
-  }
-
   ol.line .station:not(:last-child)::after {
     top: calc(50% + 0.5rem);
     left: calc(0.75rem - 1px);
@@ -1013,6 +977,10 @@ dialog form > p {
     color: var(--muted);
     content: attr(data-label);
     font-size: 1rem;
+  }
+
+  .table tbody th {
+    font-size: 1.125rem;
   }
 
   .table .col-number {
@@ -1089,5 +1057,24 @@ dialog form > p {
   .filter,
   .filter select {
     flex-grow: 1;
+  }
+}
+
+/* Windows contrast themes drop backgrounds and shadows. Last, so it beats the phone rules. */
+@media (forced-colors: active) {
+  .shell,
+  main,
+  main:has(.back),
+  .rail {
+    background-image: none;
+  }
+
+  .table,
+  .state,
+  .markdown,
+  .pipeline,
+  .ledger,
+  .quest {
+    border: 1px solid;
   }
 }
