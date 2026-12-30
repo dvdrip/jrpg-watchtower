@@ -4,12 +4,13 @@
   font-display: swap;
 }
 
-/* Mossy flagstones with parchment laid on them. Colours on parchment are set further down. */
+/* Forest floor with parchment laid on it. Colours on parchment are set further down. */
 :root {
   color-scheme: dark;
 
-  --bg: #20281f;
-  --panel: #1b271e;
+  /* The ground colour of forest.png, so the picture runs into the page. */
+  --bg: #2d220d;
+  --panel: #1c1608;
   --line: #46543f;
   --control-line: #a3a472;
   --text: #f4efd6;
@@ -17,7 +18,7 @@
   --link: #e9cf74;
   --focus: #f7d766;
 
-  --rail: #13221a;
+  --rail: #1b1d0c;
   --rail-text: #ece6c8;
   --rail-muted: #b5bd92;
   --lamp: #dcae45;
@@ -46,7 +47,7 @@
 
 body {
   margin: 0;
-  background: var(--bg) url('/flagstones.svg') top left / 100rem auto;
+  background: var(--bg);
   color: var(--text);
   font: 1rem/1.5 var(--font);
   /* The font has one weight, and a faked bold blurs it. */
@@ -99,7 +100,7 @@ a:hover {
 
 /* The scene behind these buttons has a bright doorway. */
 .page-header .button:focus-visible {
-  box-shadow: 0 0 0 7px #13160c;
+  box-shadow: 0 0 0 7px #1a1306;
 }
 
 [tabindex='-1']:not([role='alert']):focus {
@@ -139,7 +140,7 @@ dialog {
   --warn: #613b00;
   --bad: #8a1a10;
 
-  background: var(--panel) url('/sand.svg') top left / 15rem;
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -166,6 +167,7 @@ html {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
   min-height: 100vh;
+  background: url('/art/forest.png') top left repeat-x;
 }
 
 .skip-link {
@@ -190,12 +192,12 @@ html {
   height: 100vh;
   padding: 1.25rem 0;
   overflow-y: auto;
-  border-right: 3px solid #5a5630;
-  background: var(--rail) url('/foliage.svg') bottom center / 100% auto no-repeat;
+  border-right: 3px solid #4a3a17;
+  background: var(--rail) url('/art/tree.png') bottom center no-repeat;
   color: var(--rail-text);
 }
 
-/* Keeps the leaves from sitting behind the links in a short window. */
+/* Keeps the tree from sitting behind the links in a short window. */
 @media (max-height: 48rem) {
   .rail {
     background-image: none;
@@ -213,12 +215,6 @@ html {
   display: block;
   color: var(--lamp);
   font-size: 1.625rem;
-}
-
-.board-mark {
-  display: block;
-  width: 7rem;
-  margin-bottom: 0.75rem;
 }
 
 .rail ul {
@@ -277,10 +273,12 @@ main {
   max-width: 120rem;
   margin-inline: auto;
   padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
-  background:
-    url('/eave.svg') 0 10.375rem / 30rem 1.25rem repeat-x,
-    url('/tavern.svg') top right / 100% 11rem no-repeat,
-    url('/window-light.svg') right 12.5rem / 50rem no-repeat;
+  background: url('/art/cottage.png') right 12rem top 1.75rem no-repeat;
+}
+
+/* Long titles on detail pages would run over the cottage. */
+main:has(.back) {
+  background-image: none;
 }
 
 .page-header {
@@ -304,7 +302,7 @@ main section {
 
 .page-header h1 {
   max-width: 48rem;
-  text-shadow: 0 0 0.125rem #13160c, 0 0 0.25rem #13160c, 0 0 0.5rem #13160c, 0 0 0.75rem #13160c;
+  text-shadow: 0 0 0.125rem #1a1306, 0 0 0.25rem #1a1306, 0 0 0.5rem #1a1306, 0 0 0.75rem #1a1306;
 }
 
 .back {
@@ -513,7 +511,7 @@ main .ledger {
 
 /* Windows contrast themes drop backgrounds and shadows. */
 @media (forced-colors: active) {
-  body,
+  .shell,
   main,
   .rail {
     background-image: none;
@@ -1021,13 +1019,8 @@ dialog form > p {
     text-align: left;
   }
 
-  main {
-    background-position: 0 7.375rem, top right, right 9.5rem;
-    background-size: 30rem 1.25rem, 100% 8rem, 50rem;
-  }
-
   .page-header {
-    min-height: 6.5rem;
+    min-height: 9rem;
   }
 
   .button-small {
@@ -1038,6 +1031,12 @@ dialog form > p {
 @media (max-width: 48rem) {
   .shell {
     display: block;
+    background-image: none;
+  }
+
+  main,
+  main:has(.back) {
+    background: url('/art/forest.png') top left repeat-x;
   }
 
   .rail {
@@ -1057,11 +1056,6 @@ dialog form > p {
     padding: 0;
   }
 
-  .board-mark {
-    width: 3.25rem;
-    margin: 0;
-  }
-
   .brand b {
     font-size: 1.125rem;
   }
@@ -1078,7 +1072,7 @@ dialog form > p {
 
   .rail {
     border-right: 0;
-    border-bottom: 3px solid #5a5630;
+    border-bottom: 3px solid #4a3a17;
     background-image: none;
   }
 
