@@ -83,7 +83,7 @@ Release builds include the dashboard in the API's `wwwroot` folder, so the API s
 
 You need Docker with Compose, such as Docker Desktop. This is optional: everything above works without it.
 
-Copy `.env.example` to `.env` and set `SA_PASSWORD`. Then use Docker for the database only, or for the dashboard too.
+Copy `.env.example` to `.env` and set both passwords. Then use Docker for the database only, or for the dashboard too.
 
 **Database only**, while you work on the code:
 
@@ -91,13 +91,25 @@ Copy `.env.example` to `.env` and set `SA_PASSWORD`. Then use Docker for the dat
 docker compose up -d sql
 ```
 
-Point the API, the worker and `dotnet ef` at it in each terminal, with your own password:
+Creating the database needs the administrator, `sa`. Open a terminal for it and use your own password:
 
 ```powershell
 $env:ConnectionStrings__TavernBoard = "Server=localhost,1433;Database=TavernBoard;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True"
 ```
 
-In that terminal, run the three commands from [Set up](#set-up) to create the database. Run them again after an update that adds migrations.
+In that terminal, run the three commands from [Set up](#set-up). Run them again after an update that adds migrations.
+
+Then create the `tavern_app` login, which can only use this database. Run this again if you change `APP_PASSWORD`:
+
+```powershell
+docker compose run --rm --no-deps login
+```
+
+Start the API and the worker in other terminals, with that login:
+
+```powershell
+$env:ConnectionStrings__TavernBoard = "Server=localhost,1433;Database=TavernBoard;User Id=tavern_app;Password=<APP_PASSWORD>;TrustServerCertificate=True"
+```
 
 **Database, API and dashboard**:
 
@@ -105,9 +117,9 @@ In that terminal, run the three commands from [Set up](#set-up) to create the da
 docker compose up -d --build
 ```
 
-Open http://localhost:8080. This also creates the database and applies new migrations.
+Open http://localhost:8080. This also creates the database and the `tavern_app` login, and applies new migrations.
 
-The worker still runs on Windows, because the first Substack sign-in needs a visible browser. Give it the connection string above.
+The worker still runs on Windows, because the first Substack sign-in needs a visible browser. Give it the `tavern_app` connection string above.
 
 The database starts empty and doesn't include your LocalDB data. It is kept in a Docker volume: `docker compose down` keeps it, and `docker compose down -v` deletes it. The ports only answer on this PC. If something already uses 1433 or 8080, change the first port number in `compose.yaml`.
 
