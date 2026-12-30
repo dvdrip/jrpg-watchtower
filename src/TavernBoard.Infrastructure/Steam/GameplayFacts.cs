@@ -24,7 +24,7 @@ public sealed partial record GameplayFacts(
 
     // The first number of "two to four" or "5-6".
     private const string RangeStart =
-        @"(?:(?<![\d,.])\b(?<low>[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten)(?: to | or |[-–])(?=\w))?";
+        @"(?:(?:up to )?(?<![\d,.])\b(?<low>[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten)(?: to | or | ?[-–] ?)(?=\w))?";
 
     private static readonly string[] NumberWords =
         ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -218,7 +218,7 @@ public sealed partial record GameplayFacts(
     // Other counts are rosters or choices, such as "108 stars" or "one of eight heroes".
     [GeneratedRegex(
         @"\b(?:control(?: of)?|lead|command|play|follow(?:ing)?|(?:team|squad|group) of) (?:the |a |an )?" + RangeStart + Count +
-        @"(?: (?!and\b|or\b|of\b)[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|mercenaries)\b",
+        @"(?: (?!and\b|or\b|of\b|players?\b(?! characters))[\w'’-]+){0,3} (?<who>characters|heroes|companions|protagonists|mercenaries)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex LedGroupRegex();
 
