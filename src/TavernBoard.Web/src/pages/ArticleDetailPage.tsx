@@ -4,6 +4,7 @@ import { articleDetailQuery } from '../api/queries.ts';
 import type { ArticleDetail } from '../api/types.ts';
 import { BackLink } from '../components/BackLink.tsx';
 import { DataTable } from '../components/DataTable.tsx';
+import { Markdown } from '../components/Markdown.tsx';
 import { Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
 import { Status } from '../components/StatusTag.tsx';
@@ -47,6 +48,14 @@ function Article({ article }: { article: ArticleDetail }) {
           </p>
         </div>
       )}
+      <section aria-labelledby="body-title">
+        <h2 id="body-title">Article</h2>
+        {article.bodyMarkdown.trim() ? (
+          <Markdown source={article.bodyMarkdown} />
+        ) : (
+          <p className="muted">No text.</p>
+        )}
+      </section>
       <section aria-labelledby="publications-title">
         <h2 id="publications-title">Publication history</h2>
         {article.publications.length === 0 ? (
@@ -58,14 +67,6 @@ function Article({ article }: { article: ArticleDetail }) {
             rows={article.publications}
             rowKey={(publication) => publication.id}
           />
-        )}
-      </section>
-      <section aria-labelledby="body-title">
-        <h2 id="body-title">Article text (Markdown)</h2>
-        {article.bodyMarkdown.trim() ? (
-          <pre className="markdown">{article.bodyMarkdown}</pre>
-        ) : (
-          <p className="muted">No text.</p>
         )}
       </section>
     </>
