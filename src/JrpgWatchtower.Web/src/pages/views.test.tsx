@@ -77,14 +77,14 @@ describe('Coming soon data', () => {
   it('shows when a game is out and how it plays', async () => {
     get('/upcoming-games', [data.upcomingGame, undated]);
     renderApp('/coming-soon');
-    const row = await screen.findByRole('row', { name: /Romancing SaGa 3/ });
-    expect(row).toHaveTextContent('Feb 4, 2027');
-    expect(row).toHaveTextContent('Was 2027, changed 2 hours ago');
-    expect(row).toHaveTextContent('Turn-based');
-    expect(row).toHaveTextContent('“Recruit over twenty allies”');
-    expect(within(row).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
-    expect(row.querySelector('img')).toHaveAttribute('src', data.upcomingGame.imageUrl);
-    const other = screen.getByRole('row', { name: /The Witcher 4/ });
+    const quest = await screen.findByRole('article', { name: /Romancing SaGa 3/ });
+    expect(quest).toHaveTextContent('Feb 4, 2027');
+    expect(quest).toHaveTextContent('Was 2027, changed 2 hours ago');
+    expect(quest).toHaveTextContent('Turn-based');
+    expect(quest).toHaveTextContent('“Recruit over twenty allies”');
+    expect(within(quest).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
+    expect(quest.querySelector('img')).toHaveAttribute('src', data.upcomingGame.imageUrl);
+    const other = screen.getByRole('article', { name: /The Witcher 4/ });
     expect(other.querySelector('img')).toBeNull();
     expect(other).toHaveTextContent('No date yet');
     expect(within(other).getAllByText('Not stated')).toHaveLength(2);
@@ -97,7 +97,7 @@ describe('Coming soon data', () => {
       Object.entries(styles).map(([title, combat]) => ({ ...data.upcomingGame, id: title, title, combat })),
     );
     const { user, url } = renderApp('/coming-soon?combat=TurnBased');
-    const titles = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent.split(' ')[0]);
+    const titles = () => screen.getAllByRole('article').map((quest) => within(quest).getByRole('heading').textContent.split(' ')[0]);
     await screen.findByLabelText('Combat');
     expect(titles()).toEqual(['Classic', 'Tactics', 'Mixed']);
     await user.selectOptions(screen.getByLabelText('Combat'), 'Action');
@@ -116,10 +116,10 @@ describe('Coming soon data', () => {
     );
     const { user } = renderApp('/coming-soon');
     await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
-    await waitFor(() => expect(screen.queryByRole('row', { name: /Romancing/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('article', { name: /Romancing/ })).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('button', { name: /Hide .*Witcher/ })).toHaveFocus());
     await user.click(screen.getByLabelText('Hidden games only'));
-    expect(screen.queryByRole('row', { name: /Witcher/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /Witcher/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show Romancing SaGa 3' }));
     expect(await screen.findByText('No hidden games')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
@@ -130,8 +130,8 @@ describe('Coming soon data', () => {
     server.use(http.put('/api/upcoming-games/upcoming-1/hidden', () => HttpResponse.error()));
     const { user } = renderApp('/coming-soon');
     await user.click(await screen.findByRole('button', { name: 'Hide Romancing SaGa 3' }));
-    const row = screen.getByRole('row', { name: /Romancing/ });
-    expect(await within(row).findByRole('alert')).toHaveTextContent("Couldn't hide Romancing SaGa 3");
+    const quest = screen.getByRole('article', { name: /Romancing/ });
+    expect(await within(quest).findByRole('alert')).toHaveTextContent("Couldn't hide Romancing SaGa 3");
   });
 
   it('filters by combat, party and date', async () => {
@@ -139,14 +139,14 @@ describe('Coming soon data', () => {
     const { user } = renderApp('/coming-soon');
     await user.selectOptions(await screen.findByLabelText('Combat'), 'Action');
     expect(screen.getByText(/^1 game,/)).toBeInTheDocument();
-    expect(screen.queryByRole('row', { name: /Romancing/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /Romancing/ })).not.toBeInTheDocument();
     await user.click(screen.getByLabelText('Party only'));
     expect(screen.getByText('No games match these filters')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Combat'), '');
     await user.click(screen.getByLabelText('Party only'));
     await user.click(screen.getByLabelText('Has a date'));
-    expect(screen.queryByRole('row', { name: /Witcher/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /Romancing/ })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /Witcher/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: /Romancing/ })).toBeInTheDocument();
   });
 });
 
