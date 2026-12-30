@@ -67,9 +67,9 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 ## Coming soon
 
-`UpcomingGameDto`: `{ id, steamAppId: number, title, summary, imageUrl: string | null, releaseDate: string | null, releasePrecision: "Unknown" | "Year" | "Quarter" | "Month" | "Day", previousReleaseDate: string | null, previousReleasePrecision, releaseChangedAt: string | null, isEarlyAccess, combat: "NotStated" | "TurnBased" | "TacticalTurnBased" | "Action" | "TurnBasedAndAction", hasParty, partyQuote: string | null, partySize: string | null, hasRecruiting, recruitCount: string | null, hasTownBuilding, townBuildingQuote: string | null, players, isHidden }`
+`UpcomingGameDto`: `{ id, steamAppId: number, title, summary, imageUrl: string | null, releaseDate: string | null, releasePrecision: "Unknown" | "Year" | "Quarter" | "Month" | "Day", previousReleaseDate: string | null, previousReleasePrecision, releaseChangedAt: string | null, isEarlyAccess, combat: "NotStated" | "TurnBased" | "TacticalTurnBased" | "Action" | "TurnBasedAndAction", hasParty, partyQuote: string | null, partySize: string | null, hasRecruiting: boolean | null, recruitCount: string | null, isRecruitCountSpoiler, hasTownBuilding: boolean | null, townBuildingQuote: string | null, players, isHidden }`
 
-`ReleasedGameDto`: `{ id, steamAppId: number, title, summary, imageUrl: string | null, releaseDate: string, isRecent, isWishlisted, reviewPercent: number | null, reviewCount: number | null, isEarlyAccess, combat, hasParty, partyQuote: string | null, partySize: string | null, hasRecruiting, recruitCount: string | null, hasTownBuilding, townBuildingQuote: string | null, players, isHidden }`
+`ReleasedGameDto`: `{ id, steamAppId: number, title, summary, imageUrl: string | null, releaseDate: string, isRecent, isWishlisted, reviewPercent: number | null, reviewCount: number | null, isEarlyAccess, combat, hasParty, partyQuote: string | null, partySize: string | null, hasRecruiting: boolean | null, recruitCount: string | null, isRecruitCountSpoiler, hasTownBuilding: boolean | null, townBuildingQuote: string | null, players, isHidden }`
 
 - `GET /api/upcoming-games` -> `UpcomingGameDto[]`, earliest `releaseDate` first, games without a date last
 - `GET /api/released-games` -> `ReleasedGameDto[]`, wishlisted games first, then the closest matches
