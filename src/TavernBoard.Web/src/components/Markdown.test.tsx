@@ -19,6 +19,42 @@ describe('Markdown', () => {
     expect(page.textContent.match(/example\.com/g)).toHaveLength(1);
   });
 
+  it('hides the site when the label only leaves out www', () => {
+    const page = show('[example.com](https://www.example.com/news)');
+    expect(page.textContent.match(/example\.com/g)).toHaveLength(1);
+  });
+
+  it.each([
+    '[Site](<https://example.com/Suikoden_(video_game)>).',
+    '[Site](https://example.com/Suikoden_(video_game)).',
+    '[Site](https://example.com/Suikoden_(video_game) "Title").',
+  ])('keeps parentheses in %s', (source) => {
+    const page = show(source);
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/Suikoden_(video_game)');
+    expect(page.textContent).not.toMatch(/[<>)]\.?$/);
+  });
+
+  it('keeps the numbers of a list', () => {
+    const page = show('2027. It ships\n\n3) Third');
+    expect([...page.querySelectorAll('ol')].map((list) => list.start)).toEqual([2027, 3]);
+  });
+
+  it('keeps a # that belongs to a heading', () => {
+    show('# Made in C#\n## Combat ##');
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Made in C#', 'Combat']);
+  });
+
+  it.each([
+    ['spaces', `# a${' '.repeat(29_900)}b`],
+    ['brackets', '['.repeat(30_000)],
+    ['stars', '**a '.repeat(7_500)],
+    ['addresses', '[a](b('.repeat(5_000)],
+  ])('stays fast with many %s', (_, source) => {
+    const start = performance.now();
+    show(source);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('shows the real site when a link says something else', () => {
     expect(show('[Steam](https://example.com/a)')).toHaveTextContent('example.com');
   });
