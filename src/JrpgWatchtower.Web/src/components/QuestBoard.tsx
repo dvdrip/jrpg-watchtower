@@ -62,7 +62,7 @@ function Quest<T extends BoardGame>({ game, headline, busy, failed, onHide }: Qu
       <div className="quest-release">
         {headline}
       </div>
-      {game.summary && <p className="sub clamp">{game.summary}</p>}
+      {game.summary && <p className="sub">{game.summary}</p>}
       <dl>
         <div>
           <dt>Combat</dt>
