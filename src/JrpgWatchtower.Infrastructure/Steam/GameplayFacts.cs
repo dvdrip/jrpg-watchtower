@@ -126,8 +126,8 @@ public sealed partial record GameplayFacts(
     {
         "twenty" => "20",
         "thirty" => "30",
-        "dozens" => "Dozens",
-        "hundreds" => "Hundreds",
+        "dozens" => "Dozens of",
+        "hundreds" => "Hundreds of",
         var word when Array.IndexOf(NumberWords, word) is >= 0 and var index => (index + 2).ToString(CultureInfo.InvariantCulture),
         var digits => digits
     };
