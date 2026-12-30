@@ -73,6 +73,33 @@ public class ReleasedGamesServiceTests : PipelineTest
     }
 
     [SqlFact]
+    public async Task Refresh_SkipsOwnedGamesWhenThereIsAKey()
+    {
+        var steam = Steam();
+        steam.Search = [Item(30, "Owned", LongAgo, 95, 2000), Item(31, "Not owned", LongAgo, 95, 2000)];
+        Assert.Equal(2, (await RefreshAsync(steam)).Count);
+
+        steam.Owned = [30];
+
+        Assert.Equal("Not owned", Assert.Single(await RefreshAsync(steam, "test-key")).Title);
+        Assert.Equal("test-key", steam.ReceivedKey);
+        Assert.DoesNotContain(steam.Urls, url => url.Contains("test-key", StringComparison.Ordinal));
+    }
+
+    [SqlTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_ChangesNothingWhenSteamHidesTheLibrary(bool refusesKey)
+    {
+        var steam = Steam();
+        steam.Search = [Item(31, "Not owned", LongAgo, 95, 2000)];
+
+        steam.RefusesKey = refusesKey;
+
+        Assert.Empty(await RefreshAsync(steam, "test-key"));
+    }
+
+    [SqlFact]
     public async Task Refresh_LearnsFromLikedReviewsWhenTheWishlistIsEmpty()
     {
         var steam = Steam();
@@ -199,10 +226,12 @@ public class ReleasedGamesServiceTests : PipelineTest
     private static Action<IServiceCollection> Use(FakeSteam steam) => services =>
         services.AddHttpClient<SteamStoreClient>().ConfigurePrimaryHttpMessageHandler(() => steam);
 
-    private async Task<IReadOnlyList<ReleasedGameDto>> RefreshAsync(FakeSteam steam)
+    private async Task<IReadOnlyList<ReleasedGameDto>> RefreshAsync(FakeSteam steam, string? apiKey = null)
     {
         IReadOnlyList<ReleasedGameDto> games = [];
-        await RunAsync<IReleasedGamesService>(Settings, Use(steam), async service =>
+        var settings = Settings;
+        settings["Steam:ApiKey"] = apiKey;
+        await RunAsync<IReleasedGamesService>(settings, Use(steam), async service =>
         {
             await service.RefreshAsync();
             games = await service.ListAsync();
@@ -237,13 +266,26 @@ public class ReleasedGamesServiceTests : PipelineTest
         public List<StoreItem> Search { get; set; } = [];
         public List<(int Id, bool Liked)> Reviews { get; set; } = [];
         public bool IsPrivate { get; set; }
+        public List<int>? Owned { get; set; }
+        public bool RefusesKey { get; set; }
+        public string? ReceivedKey { get; private set; }
+        public List<string> Urls { get; } = [];
         public int? EmptySearchTag { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = Uri.UnescapeDataString(request.RequestUri!.AbsoluteUri);
+            Urls.Add(url);
+            if (request.Headers.TryGetValues("x-webapi-key", out var keys))
+            {
+                ReceivedKey = keys.Single();
+            }
+
             var text = request.RequestUri.AbsolutePath switch
             {
+                var path when path.Contains("GetOwnedGames", StringComparison.Ordinal) => Owned is null
+                    ? "{\"response\":{}}"
+                    : Json(new { response = new { game_count = Owned.Count, games = Owned.Select(id => new { appid = id }) } }),
                 var path when IsPrivate && path.Contains("/recommended", StringComparison.Ordinal) =>
                     "<div class=\"profile_private_info\"></div>",
                 var path when path.Contains("/recommended", StringComparison.Ordinal) => string.Concat(Reviews.Select(review =>
@@ -275,7 +317,8 @@ public class ReleasedGamesServiceTests : PipelineTest
                     new { tagid = Mmo, name = "Massively Multiplayer" }
                 })
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            var status = RefusesKey && ReceivedKey is not null ? HttpStatusCode.Unauthorized : HttpStatusCode.OK;
+            return Task.FromResult(new HttpResponseMessage(status)
             {
                 Content = new StringContent(text, Encoding.UTF8, "application/json")
             });

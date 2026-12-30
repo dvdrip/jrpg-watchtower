@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -12,6 +13,9 @@ public sealed class SteamOptions
 
     // The 17-digit Steam ID whose public wishlist is followed.
     public string? WishlistId { get; set; }
+
+    // Optional. Lets the worker read which games the account owns.
+    public string? ApiKey { get; set; }
 }
 
 public sealed partial class SteamStoreClient(HttpClient httpClient)
@@ -105,6 +109,26 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
         return reviews;
     }
 
+    // Null when Steam refuses the key or doesn't share the library. An empty library gives an empty list.
+    public async Task<IReadOnlyList<int>?> GetOwnedGamesAsync(string steamId, string apiKey, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/" +
+            $"?steamid={Uri.EscapeDataString(steamId)}&include_played_free_games=true");
+        // In a header, the key stays out of logged addresses.
+        request.Headers.Add("x-webapi-key", apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<Envelope<OwnedGamesResponse>>(Json, cancellationToken);
+        return body?.Response is { GameCount: not null } owned ? [.. (owned.Games ?? []).Select(game => game.Appid)] : null;
+    }
+
     public async Task<IReadOnlyList<SteamStoreItem>> SearchReleasedAsync(int tagId, CancellationToken cancellationToken)
     {
         var items = new List<SteamStoreItem>();
@@ -153,6 +177,10 @@ public sealed partial class SteamStoreClient(HttpClient httpClient)
     private sealed record WishlistResponse(List<WishlistItem>? Items);
 
     private sealed record WishlistItem(int Appid);
+
+    private sealed record OwnedGamesResponse(int? GameCount, List<OwnedGame>? Games);
+
+    private sealed record OwnedGame(int Appid);
 
     private sealed record ItemsResponse(List<SteamStoreItem>? StoreItems);
 
