@@ -23,7 +23,7 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
         {children ?? url.href}
         <span className="visually-hidden"> (opens in a new tab)</span>
       </a>
-      {children ? <span className="host"> {url.host}</span> : null}
+      {children && children !== url.host ? <span className="host"> {url.host}</span> : null}
     </span>
   );
 }

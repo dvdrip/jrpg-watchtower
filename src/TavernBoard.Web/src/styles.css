@@ -924,12 +924,24 @@ dialog form > p {
   white-space: pre-wrap;
 }
 
+/* The pixel font is tiring in long text, so articles use a book font. */
 .markdown {
-  max-width: 54rem;
+  max-width: 46rem;
   margin: 0.75rem 0 0;
-  padding: 1.25rem;
-  font: 1rem/1.6 var(--font);
-  white-space: pre-wrap;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  font: 1.1875rem/1.65 Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}
+
+.markdown > * + * {
+  margin-top: 1.1em;
+}
+
+.markdown h3 {
+  font-size: 1.375rem;
+}
+
+.markdown .host {
+  font-size: 1rem;
 }
 
 .claims {
