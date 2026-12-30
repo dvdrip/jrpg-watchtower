@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -8,7 +9,7 @@ using JrpgWatchtower.Application.Services;
 namespace JrpgWatchtower.Infrastructure.AI;
 
 /// <summary>
-/// Research without web search. The model only picks sentences from an official post, so every
+/// Research without web search. The model only labels the sentences of an official post, so every
 /// confirmed claim is the publisher's own words.
 /// </summary>
 public sealed partial class OfficialPostResearchService(IStructuredAiClient client) : IStoryResearchService
@@ -16,26 +17,13 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
     // Longer texts are cut off when they are stored.
     private const int MaxStoredLength = 4000;
 
+    private const int MaxFacts = 10;
+
     private sealed record PostReading(
-        IReadOnlyCollection<int> FactSentences,
+        IReadOnlyDictionary<string, NewsKind> Labels,
         int ConfidenceScore,
         bool HasMaterialContradiction,
         bool IsRumor);
-
-    private static readonly JsonNode Schema = JsonNode.Parse(
-        """
-        {
-          "type": "object",
-          "properties": {
-            "factSentences": { "type": "array", "items": { "type": "integer" } },
-            "confidenceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
-            "hasMaterialContradiction": { "type": "boolean" },
-            "isRumor": { "type": "boolean" }
-          },
-          "required": ["factSentences", "confidenceScore", "hasMaterialContradiction", "isRumor"],
-          "additionalProperties": false
-        }
-        """)!;
 
     public async Task<StoryResearchResponse> ResearchAsync(
         StoryResearchRequest request,
@@ -49,25 +37,23 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
 
         var (reading, _) = await client.GenerateAsync<PostReading>(
             new AiRequest(
-                "The data is a post by the makers of a game, split into numbered sentences. In factSentences, list the numbers of up to 12 sentences that state the most important news as certain. Also list any sentence needed to understand those correctly, such as one that limits or corrects them. Leave out greetings, jokes, hopes, teasers and speculation; the list may be empty. Set isRumor only if the post itself says its news is unconfirmed, and hasMaterialContradiction only if the post contradicts itself on something important. confidenceScore says how clearly the post states its news.",
+                "The data is a post by the makers of a game, split into numbered sentences. Label every sentence with the kind of news it states as certain. News is often a passing remark in a longer sentence, so read each one to its end and choose the biggest news in it. NewGameOrFirstGameplay is only for an upcoming game, or for showing its gameplay for the first time, also when that happens at an event. ReleaseDate says when a game or expansion comes out. MajorUpdateOrExpansion is for a big update as a whole. EventOrConcert is for a concert, show or other event and its tickets. AwardOrMilestone includes nominations. PatchOrHotfix is for bug fixes, balance changes and small additions. Context is for a sentence that is needed to understand the news correctly, such as one that limits or corrects it. NotNews is for greetings, thanks, jokes, slogans, hopes, teasers, speculation, stories about the past, answers to fans, and anything written by fans. Set isRumor only if the post itself says its news is unconfirmed, and hasMaterialContradiction only if the post contradicts itself on something important. confidenceScore is a percentage from 0 to 100 for how clearly the post states its news: 90 or more when it is stated outright.",
                 JsonSerializer.Serialize(new
                 {
                     request.Title,
                     Sentences = sentences.Select((text, index) => new { Number = index + 1, Text = text })
                 }),
                 "official_post",
-                Schema),
+                CreateSchema(sentences.Length)),
             cancellationToken);
 
-        var facts = reading.FactSentences
-            .Where(number => number >= 1 && number <= sentences.Length)
-            .Distinct()
-            .Order()
-            .Select(number => sentences[number - 1])
-            .ToArray();
-        var response = facts.Length == 0
+        var (mainNews, otherNews) = PickFacts(sentences, reading.Labels);
+        var response = mainNews.Length == 0
             ? CreateResponse("The post does not state any news.", [], reading.ConfidenceScore)
-            : CreateResponse(string.Join(' ', facts), facts, reading.ConfidenceScore);
+            : CreateResponse(
+                string.Join(' ', mainNews.Concat(otherNews)),
+                [.. mainNews.Select(text => CreateFact(text, true)), .. otherNews.Select(text => CreateFact(text, false))],
+                reading.ConfidenceScore);
         response = response with
         {
             HasMaterialContradiction = reading.HasMaterialContradiction,
@@ -76,16 +62,78 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
         AiResponseValidator.ValidateResearch(response);
         return response;
 
-        StoryResearchResponse CreateResponse(string summary, string[] confirmed, int confidence) => new(
+        ResearchClaimDto CreateFact(string text, bool isMainNews) =>
+            new(text, true, [request.OriginalUrl]) { IsMainNews = isMainNews };
+
+        StoryResearchResponse CreateResponse(string summary, ResearchClaimDto[] facts, int confidence) => new(
             summary,
-            confirmed.Length == 0
-                ? [new ResearchClaimDto(request.Title, false, [])]
-                : confirmed.Select(text => new ResearchClaimDto(text, true, [request.OriginalUrl])).ToArray(),
-            [new ResearchSourceDto(request.OriginalUrl, request.Title, request.PublishedAt)],
+            facts.Length == 0 ? [new ResearchClaimDto(request.Title, false, [])] : facts,
+            [new ResearchSourceDto(request.OriginalUrl, request.Title, request.PublishedAt) { Publisher = request.Publisher }],
             confidence,
             HasMaterialContradiction: false,
             IsRumor: false);
     }
+
+    // One required label per sentence, because models skip sentences when they may choose which ones to list.
+    private static JsonObject CreateSchema(int sentenceCount)
+    {
+        var numbers = Enumerable.Range(1, sentenceCount).Select(number => number.ToString(CultureInfo.InvariantCulture)).ToArray();
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["labels"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject(numbers.Select(number =>
+                        KeyValuePair.Create<string, JsonNode?>(number, NewsKinds.ToSchema(NewsKinds.ForSentences)))),
+                    ["required"] = new JsonArray([.. numbers.Select(number => (JsonNode)number)]),
+                    ["additionalProperties"] = false
+                },
+                ["confidenceScore"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 100 },
+                ["hasMaterialContradiction"] = new JsonObject { ["type"] = "boolean" },
+                ["isRumor"] = new JsonObject { ["type"] = "boolean" }
+            },
+            ["required"] = new JsonArray("labels", "confidenceScore", "hasMaterialContradiction", "isRumor"),
+            ["additionalProperties"] = false
+        };
+    }
+
+    private static (string[] MainNews, string[] OtherNews) PickFacts(
+        string[] sentences,
+        IReadOnlyDictionary<string, NewsKind> labels)
+    {
+        // A question states nothing, whatever its label says.
+        var kinds = sentences
+            .Select((text, index) => IsQuestion(text)
+                ? NewsKind.NotNews
+                : labels.GetValueOrDefault((index + 1).ToString(CultureInfo.InvariantCulture), NewsKind.NotNews))
+            .ToArray();
+        var news = Enumerable.Range(0, sentences.Length)
+            .Where(index => kinds[index] < NewsKind.Context)
+            .OrderBy(index => kinds[index])
+            .ThenBy(index => index)
+            .Take(MaxFacts)
+            .ToArray();
+        if (news.Length == 0)
+        {
+            return ([], []);
+        }
+
+        // The sentence before the main news often says which game it is about.
+        var main = news[0];
+        int[] mainNews = main > 0 && kinds[main - 1] != NewsKind.NotNews ? [main, main - 1] : [main];
+
+        // All context stays, because a limit such as "Not on Switch" can be far from the news it limits.
+        var otherNews = news
+            .Concat(Enumerable.Range(0, sentences.Length).Where(index => kinds[index] == NewsKind.Context))
+            .Except(mainNews)
+            .Order();
+        return (mainNews.Select(index => sentences[index]).ToArray(), otherNews.Select(index => sentences[index]).ToArray());
+    }
+
+    private static bool IsQuestion(string sentence) => sentence.TrimEnd('"', '”', '’', '\'', ')').EndsWith('?');
 
     private static string[] SplitSentences(string? text)
     {
