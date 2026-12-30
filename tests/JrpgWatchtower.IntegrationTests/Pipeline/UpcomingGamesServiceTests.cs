@@ -31,6 +31,8 @@ public class UpcomingGamesServiceTests : PipelineTest
         Assert.Equal(ReleasePrecision.Day, games[0].ReleasePrecision);
         Assert.Equal(CombatStyle.TurnBased, games[0].Combat);
         Assert.Equal("Recruit seven heroes.", games[0].PartyQuote);
+        Assert.Null(games[0].PartySize);
+        Assert.Equal("7", games[0].RecruitCount);
         Assert.Equal("Single-player, Online co-op", games[0].Players);
         Assert.Null(games[0].ReleaseChangedAt);
         Assert.Null(games[1].ReleaseDate);

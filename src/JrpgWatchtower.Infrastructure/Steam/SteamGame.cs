@@ -105,6 +105,9 @@ internal static class SteamGame
         game.Combat = facts.Combat;
         game.HasParty = facts.HasParty;
         game.PartyQuote = facts.PartyQuote;
+        game.PartySize = facts.PartySize;
+        game.HasRecruiting = facts.HasRecruiting;
+        game.RecruitCount = facts.RecruitCount;
         game.HasTownBuilding = facts.HasTownBuilding;
         game.TownBuildingQuote = facts.TownBuildingQuote;
         game.Players = ReadPlayers(item.Categories?.PlayerIds ?? []);
