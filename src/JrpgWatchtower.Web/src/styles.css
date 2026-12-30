@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'DotGothic16';
+  src: url('/fonts/dotgothic16-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* Mossy flagstones with parchment laid on them. Colours on parchment are set further down. */
 :root {
   color-scheme: dark;
@@ -30,7 +36,7 @@
 
   --parchment: #e0d8b2;
   --sans: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, serif;
-  --sign: var(--sans);
+  --sign: 'DotGothic16', var(--sans);
   --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
 }
 
@@ -52,9 +58,19 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--sign);
   font-weight: 600;
   line-height: 1.2;
+}
+
+/* The pixel font has one weight, and a faked bold blurs it. */
+h1,
+.brand,
+.brand b,
+.rail nav a,
+.quest h2 {
+  font-family: var(--sign);
+  font-synthesis: none;
+  font-weight: 400;
 }
 
 h1 {
@@ -201,14 +217,14 @@ html {
 .brand {
   padding: 0 1.25rem 1.5rem;
   color: var(--rail-muted);
-  font: 1.0625rem/1.15 var(--sign);
+  font-size: 1.0625rem;
+  line-height: 1.15;
 }
 
 .brand b {
   display: block;
   color: var(--lamp);
   font-size: 1.625rem;
-  font-weight: 600;
 }
 
 .board-mark {
@@ -245,7 +261,6 @@ html {
   background: #655916;
   box-shadow: inset 0 1px #d8cd8c, inset 0 -1px #d8cd8c;
   color: #fffae3;
-  font-weight: 600;
 }
 
 .rail nav a.active::after {
@@ -405,7 +420,7 @@ ol.line .station:not(:last-child)::after {
 .station-count {
   height: 2.25rem;
   color: var(--muted);
-  font: 1.375rem/2.25rem var(--sign);
+  font: 1.375rem/2.25rem var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
