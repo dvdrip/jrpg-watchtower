@@ -2,8 +2,6 @@
 
 Tavern Board is a self-hosted .NET application that discovers, verifies, writes, and publishes RPG news: JRPGs, CRPGs, indie RPGs and whatever else is on your watchlist.
 
-It used to be called JRPG Watchtower, and the code, database and settings still use that name.
-
 ## Status
 
 RSS discovery, AI verification and writing, Substack publishing and the dashboard are built and covered by automated tests. There is no release yet.
@@ -20,12 +18,12 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 
 ## Solution layout
 
-- `src/JrpgWatchtower.Api` - HTTP API
-- `src/JrpgWatchtower.Application` - application use cases and contracts
-- `src/JrpgWatchtower.Core` - domain entities and enums
-- `src/JrpgWatchtower.Infrastructure` - EF Core and external integrations
-- `src/JrpgWatchtower.Worker` - background jobs
-- `src/JrpgWatchtower.Web` - React dashboard
+- `src/TavernBoard.Api` - HTTP API
+- `src/TavernBoard.Application` - application use cases and contracts
+- `src/TavernBoard.Core` - domain entities and enums
+- `src/TavernBoard.Infrastructure` - EF Core and external integrations
+- `src/TavernBoard.Worker` - background jobs
+- `src/TavernBoard.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docs/` - architecture and roadmap
 
@@ -33,22 +31,34 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 
 You need the .NET 10 SDK, SQL Server or LocalDB, and Node 22.22.2 or later for the dashboard.
 
-Set `ConnectionStrings:JrpgWatchtower` if you don't use the default LocalDB. Then create the database before the first run, and again after pulling new migrations:
+Set `ConnectionStrings:TavernBoard` if you don't use the default LocalDB. Then create the database before the first run, and again after pulling new migrations:
 
 ```powershell
 dotnet tool restore
 dotnet restore
-dotnet ef database update --project src/JrpgWatchtower.Infrastructure/JrpgWatchtower.Infrastructure.csproj --startup-project src/JrpgWatchtower.Api/JrpgWatchtower.Api.csproj
+dotnet ef database update --project src/TavernBoard.Infrastructure/TavernBoard.Infrastructure.csproj --startup-project src/TavernBoard.Api/TavernBoard.Api.csproj
 ```
+
+### Moving from JRPG Watchtower
+
+The app had this name before v0.6. To keep your data, stop the API and worker, then rename the database before you run the new version. Run this in any SQL tool, connected to `master`:
+
+```sql
+ALTER DATABASE JrpgWatchtower SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+ALTER DATABASE JrpgWatchtower MODIFY NAME = TavernBoard;
+ALTER DATABASE TavernBoard SET MULTI_USER;
+```
+
+If you set `ConnectionStrings:JrpgWatchtower` yourself, rename it to `ConnectionStrings:TavernBoard`.
 
 ## Run the API and worker
 
 ```powershell
-dotnet run --project src/JrpgWatchtower.Api
+dotnet run --project src/TavernBoard.Api
 ```
 
 ```powershell
-dotnet run --project src/JrpgWatchtower.Worker
+dotnet run --project src/TavernBoard.Worker
 ```
 
 ## Run the dashboard
@@ -56,7 +66,7 @@ dotnet run --project src/JrpgWatchtower.Worker
 Start the API, then in another terminal:
 
 ```powershell
-cd src/JrpgWatchtower.Web
+cd src/TavernBoard.Web
 npm install
 npm run dev
 ```
@@ -69,7 +79,7 @@ Release builds include the dashboard in the API's `wwwroot` folder, so the API s
 
 Each release has three zips for 64-bit Windows: `api`, `worker` and `database`. They need the ASP.NET Core 10 runtime.
 
-1. Unzip each into its own folder. If you don't use the default LocalDB, set `ConnectionStrings:JrpgWatchtower` in the `appsettings.json` of all three.
+1. Unzip each into its own folder. If you don't use the default LocalDB, set `ConnectionStrings:TavernBoard` in the `appsettings.json` of all three.
 2. Run `migrate.exe` in the database folder. Do this again after each update.
 3. To publish to Substack, install the browser once from the worker folder:
 
@@ -77,17 +87,17 @@ Each release has three zips for 64-bit Windows: `api`, `worker` and `database`. 
    powershell -ExecutionPolicy Bypass -File playwright.ps1 install chromium
    ```
 
-4. Start `JrpgWatchtower.Api.exe` and `JrpgWatchtower.Worker.exe`, each from its own folder. The API prints the dashboard address.
+4. Start `TavernBoard.Api.exe` and `TavernBoard.Worker.exe`, each from its own folder. The API prints the dashboard address.
 
 ## Test
 
 ```powershell
-dotnet test JrpgWatchtower.sln
+dotnet test TavernBoard.sln
 ```
 
-The SQL tests create and drop their own `JrpgWatchtower_Test_<guid>` databases, on LocalDB or on the server in `JRPG_TEST_CONNECTION`. They are skipped if neither is available.
+The SQL tests create and drop their own `TavernBoard_Test_<guid>` databases, on LocalDB or on the server in `TAVERN_TEST_CONNECTION`. They are skipped if neither is available.
 
-For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/JrpgWatchtower.Web`.
+For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/TavernBoard.Web`.
 
 ## RSS discovery
 
@@ -104,7 +114,7 @@ The discovery provider normalizes feed URLs, removes tracking parameters, comput
 
 The dashboard's Coming soon page lists the unreleased RPGs on a Steam wishlist: when they come out, how combat works, whether you lead a party and whether you build a town. Set `Steam:WishlistId` in the worker to a 17-digit Steam ID to turn it on. Use the `Steam__WishlistId` environment variable, so your own ID doesn't end up in a commit. The wishlist has to be public.
 
-Party size, recruiting and town building come from the Steam page. For well-known games that leave them out, they come from a list looked up by hand in `src/JrpgWatchtower.Infrastructure/Steam/CheckedGame.cs`. Descriptions stay closed, and character totals the publisher doesn't advertise stay hidden, until you open them, to avoid spoilers. The source links in that list can contain spoilers.
+Party size, recruiting and town building come from the Steam page. For well-known games that leave them out, they come from a list looked up by hand in `src/TavernBoard.Infrastructure/Steam/CheckedGame.cs`. Descriptions stay closed, and character totals the publisher doesn't advertise stay hidden, until you open them, to avoid spoilers. The source links in that list can contain spoilers.
 
 The worker updates the list every hour, without AI or a Steam key. Hide the games you don't care about; they stay hidden after an update. The game art loads from Steam. The answers come from each game's store page and player tags, so a game that doesn't mention something shows "Not stated".
 
@@ -139,7 +149,7 @@ Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthiness
 
 The worker checks for approved or draft verified articles every 15 minutes. Configure `Substack:NewPostUrl` with the authenticated Substack post editor URL. Set `Substack:Headless=false` to allow the first browser session to complete login; the persistent profile is stored under the local application data directory by default.
 
-The worker uses Playwright's Chromium. When running from source, build first, then run `playwright.ps1 install chromium` from `src/JrpgWatchtower.Worker/bin/Debug/net10.0`.
+The worker uses Playwright's Chromium. When running from source, build first, then run `playwright.ps1 install chromium` from `src/TavernBoard.Worker/bin/Debug/net10.0`.
 
 Publishing is blocked for non-verified articles, and articles stay queued while `Substack:NewPostUrl` is empty. An article only counts as published when a public post address (`/p/<slug>`) is found.
 
@@ -152,6 +162,6 @@ The publish flow has not been tested against a live Substack account.
 
 ## License
 
-The code is under the [MIT License](LICENSE). The DotGothic16 font has its own, the [SIL Open Font License](src/JrpgWatchtower.Web/public/fonts/DotGothic16-LICENSE.txt).
+The code is under the [MIT License](LICENSE). The DotGothic16 font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/DotGothic16-LICENSE.txt).
 
 The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0).

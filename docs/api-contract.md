@@ -78,6 +78,6 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 ## Health
 
-- `GET /api/health` -> `{ status: "healthy", service: "JrpgWatchtower.Api" }`. It only shows that the API is running; it doesn't check the database
+- `GET /api/health` -> `{ status: "healthy", service: "TavernBoard.Api" }`. It only shows that the API is running; it doesn't check the database
 
 The API never approves or publishes anything: verification and publishing rules stay in the worker.
