@@ -29,12 +29,19 @@ public sealed record StoryResearchRequest(string Title, string? Description, str
 
     [JsonIgnore]
     public DateTimeOffset? PublishedAt { get; init; }
+
+    [JsonIgnore]
+    public string? Publisher { get; init; }
 }
 
 public sealed record ResearchClaimDto(
     string Text,
     bool IsConfirmed,
-    IReadOnlyCollection<string> SupportingSourceUrls);
+    IReadOnlyCollection<string> SupportingSourceUrls)
+{
+    // Set by the app for official posts, so the article is about the biggest news in the post.
+    public bool IsMainNews { get; init; }
+}
 
 public sealed record ResearchSourceDto(
     string Url,
@@ -43,6 +50,9 @@ public sealed record ResearchSourceDto(
 {
     // Set from the web search results, never from the model's answer.
     public bool FoundBySearch { get; init; }
+
+    // The feed an official post came from, such as "Baldur's Gate 3 (Steam)".
+    public string? Publisher { get; init; }
 }
 
 public sealed record TrustedSourceDto(
@@ -72,7 +82,6 @@ public sealed record EditorialEvaluationResponse(
 
 public sealed record ArticleWritingRequest(
     string OriginalTitle,
-    string ResearchSummary,
     IReadOnlyCollection<ResearchClaimDto> ConfirmedClaims,
     IReadOnlyCollection<ResearchSourceDto> Sources)
 {
