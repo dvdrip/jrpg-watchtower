@@ -93,6 +93,11 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* The scene behind these buttons has a bright doorway. */
+.page-header .button:focus-visible {
+  box-shadow: 0 0 0 7px #13160c;
+}
+
 [tabindex='-1']:not([role='alert']):focus {
   outline: none;
 }
@@ -524,6 +529,17 @@ main .ledger {
   .ledger,
   .quest {
     border: 1px solid;
+  }
+
+  .table,
+  .state,
+  .notice,
+  .markdown,
+  .pipeline,
+  .ledger,
+  .quest,
+  dialog {
+    background-image: none;
   }
 }
 
