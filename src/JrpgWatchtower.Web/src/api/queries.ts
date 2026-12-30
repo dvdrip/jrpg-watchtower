@@ -33,6 +33,7 @@ import type {
 const SUMMARY_KEY: QueryKey = ['summary'];
 const WATCHLIST_KEY: QueryKey = ['watchlist'];
 const SOURCES_KEY: QueryKey = ['sources'];
+const UPCOMING_GAMES_KEY: QueryKey = ['upcoming-games'];
 
 const idPath = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
 
@@ -51,7 +52,7 @@ export const watchlistQuery = () =>
 
 export const upcomingGamesQuery = () =>
   queryOptions({
-    queryKey: ['upcoming-games'],
+    queryKey: UPCOMING_GAMES_KEY,
     queryFn: ({ signal }) => request<UpcomingGame[]>('/upcoming-games', { signal }),
   });
 
@@ -147,6 +148,15 @@ export function useRemoveWatchlistEntry() {
   return useMutation({
     mutationFn: (id: string) => request<undefined>(idPath('/watchlist', id), { method: 'DELETE' }),
     onSuccess: refresh,
+  });
+}
+
+export function useHideUpcomingGame() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isHidden }: { id: string; isHidden: boolean }) =>
+      request<undefined>(`${idPath('/upcoming-games', id)}/hidden`, { method: 'PUT', body: { isHidden } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: UPCOMING_GAMES_KEY }),
   });
 }
 

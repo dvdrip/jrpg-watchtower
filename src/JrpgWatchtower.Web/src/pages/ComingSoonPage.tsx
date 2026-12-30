@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { upcomingGamesQuery } from '../api/queries.ts';
+import { upcomingGamesQuery, useHideUpcomingGame } from '../api/queries.ts';
 import type { CombatStyle, UpcomingGame } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { FilterCheckbox, FilterSelect } from '../components/Filters.tsx';
 import { EmptyState, Page } from '../components/Page.tsx';
 import { QueryView } from '../components/QueryView.tsx';
+import { focusPageTitle } from '../lib/focus.ts';
 import { enumLabel, formatRelative, plural } from '../lib/format.ts';
 import { formatRelease } from '../lib/release.ts';
 import { useListParams } from '../lib/useListParams.ts';
 import { useNow } from '../lib/useNow.ts';
 
-const FILTERS = { combat: ['TurnBased', 'Tactical', 'Action'], party: ['true'], dated: ['true'] } as const;
+const FILTERS = { combat: ['TurnBased', 'Tactical', 'Action'], party: ['true'], dated: ['true'], hidden: ['true'] } as const;
 
 // A game that mixes both kinds of combat belongs under each of them.
 const COMBAT_FILTERS: Record<(typeof FILTERS.combat)[number], readonly CombatStyle[]> = {
@@ -59,6 +60,9 @@ const COLUMNS: Column<UpcomingGame>[] = [
     className: 'col-wide',
     cell: (game) => (
       <>
+        {game.imageUrl && (
+          <img className="game-art" src={game.imageUrl} alt="" width={460} height={215} loading="lazy" referrerPolicy="no-referrer" />
+        )}
         <a href={`https://store.steampowered.com/app/${game.steamAppId}`} target="_blank" rel="noopener noreferrer">
           {game.title}
           <span className="visually-hidden"> (opens Steam in a new tab)</span>
@@ -89,6 +93,30 @@ const COLUMNS: Column<UpcomingGame>[] = [
 
 export function ComingSoonPage() {
   const query = useQuery(upcomingGamesQuery());
+  const hide = useHideUpcomingGame();
+  const columns: Column<UpcomingGame>[] = [
+    ...COLUMNS,
+    {
+      header: 'Actions',
+      cell: (game) => (
+        <button
+          type="button"
+          className="button button-small"
+          aria-label={`${game.isHidden ? 'Show' : 'Hide'} ${game.title}`}
+          disabled={hide.isPending}
+          onClick={() =>
+            hide.mutate(
+              { id: game.id, isHidden: !game.isHidden },
+              // The row and its button are gone.
+              { onSuccess: () => focusPageTitle({ preventScroll: true }) },
+            )
+          }
+        >
+          {game.isHidden ? 'Show' : 'Hide'}
+        </button>
+      ),
+    },
+  ];
   const { filters, setFilters } = useListParams(FILTERS);
 
   return (
@@ -107,6 +135,7 @@ export function ComingSoonPage() {
           }
           const shown = games.filter(
             (game) =>
+              game.isHidden === (filters.hidden === 'true') &&
               (!filters.combat || COMBAT_FILTERS[filters.combat].includes(game.combat)) &&
               (!filters.party || game.hasParty) &&
               (!filters.dated || game.releaseDate !== null),
@@ -127,14 +156,20 @@ export function ComingSoonPage() {
                 <FilterCheckbox label="Has a date" checked={filters.dated === 'true'}
                   onChange={(checked) => setFilters({ dated: checked ? 'true' : '' })}
                 />
+                <FilterCheckbox
+                  label="Hidden games"
+                  checked={filters.hidden === 'true'}
+                  onChange={(checked) => setFilters({ hidden: checked ? 'true' : '' })}
+                />
               </div>
+              {hide.isError && <p role="alert">Couldn't save that. Try again.</p>}
               <p className="muted list-note" role="status">
                 {plural(shown.length, 'game')}, read from Steam store pages and player tags
               </p>
               {shown.length === 0 ? (
                 <EmptyState title="No games match these filters" />
               ) : (
-                <DataTable caption="Upcoming games" columns={COLUMNS} rows={shown} rowKey={(game) => game.id} />
+                <DataTable caption="Upcoming games" columns={columns} rows={shown} rowKey={(game) => game.id} />
               )}
             </>
           );

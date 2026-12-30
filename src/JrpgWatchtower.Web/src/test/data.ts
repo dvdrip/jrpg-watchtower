@@ -131,6 +131,7 @@ export const upcomingGame: UpcomingGame = {
   steamAppId: 4214960,
   title: 'Romancing SaGa 3',
   summary: 'A full remake.',
+  imageUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4214960/header.jpg',
   releaseDate: '2027-02-04',
   releasePrecision: 'Day',
   previousReleaseDate: '2027-12-31',
@@ -143,6 +144,7 @@ export const upcomingGame: UpcomingGame = {
   hasTownBuilding: false,
   townBuildingQuote: null,
   players: 'Single-player',
+  isHidden: false,
 };
 
 export const publication: Publication = {
