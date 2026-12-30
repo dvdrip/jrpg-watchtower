@@ -80,7 +80,7 @@ export function ArticleDetailPage() {
       title={query.data?.title.trim() || 'Article'}
       before={<BackLink list="/articles">Articles</BackLink>}
     >
-      <QueryView query={query}>{(article) => <Article article={article} />}</QueryView>
+      <QueryView query={query} singleRecord>{(article) => <Article article={article} />}</QueryView>
     </Page>
   );
 }
