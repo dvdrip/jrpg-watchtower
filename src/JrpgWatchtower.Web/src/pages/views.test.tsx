@@ -87,6 +87,21 @@ describe('Coming soon data', () => {
     expect(within(other).getAllByText('Not stated')).toHaveLength(2);
   });
 
+  it('keeps tactical and mixed games under the wider combat filters', async () => {
+    const styles = { Classic: 'TurnBased', Tactics: 'TacticalTurnBased', Mixed: 'TurnBasedAndAction', Brawler: 'Action' } as const;
+    get(
+      '/upcoming-games',
+      Object.entries(styles).map(([title, combat]) => ({ ...data.upcomingGame, id: title, title, combat })),
+    );
+    const { user, url } = renderApp('/coming-soon?combat=TurnBased');
+    const titles = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent.split(' ')[0]);
+    await screen.findByLabelText('Combat');
+    expect(titles()).toEqual(['Classic', 'Tactics', 'Mixed']);
+    await user.selectOptions(screen.getByLabelText('Combat'), 'Action');
+    expect(titles()).toEqual(['Mixed', 'Brawler']);
+    expect(url()).toBe('/coming-soon?combat=Action');
+  });
+
   it('filters by combat, party and date', async () => {
     get('/upcoming-games', [data.upcomingGame, undated]);
     const { user } = renderApp('/coming-soon');

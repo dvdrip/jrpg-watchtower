@@ -20,8 +20,14 @@ public sealed class UpcomingGamesService(
     // Steam shows its dates in this time zone.
     private static readonly TimeZoneInfo SteamTime = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
 
+    private const int MultiplayerCategory = 1;
+    private const int DemoType = 1;
+    private const int MusicType = 11;
+    private static readonly string[] ExtraNames = ["Soundtrack", "Art Book", "Artbook"];
+    private static readonly TimeSpan KeepUnconfirmed = TimeSpan.FromDays(7);
+
     private static readonly (int Id, string Name)[] PlayerCategories =
-        [(2, "Single-player"), (38, "Online co-op"), (39, "Local co-op"), (20, "MMO")];
+        [(2, "Single-player"), (38, "Online co-op"), (39, "Local co-op"), (36, "Online PvP"), (20, "MMO")];
 
     public async Task<IReadOnlyList<UpcomingGameDto>> ListAsync(CancellationToken cancellationToken = default) =>
         await dbContext.UpcomingGames
@@ -89,7 +95,7 @@ public sealed class UpcomingGamesService(
 
             if (game is null)
             {
-                if (!IsRpg(tags))
+                if (!IsRpg(tags) || IsExtra(item))
                 {
                     continue;
                 }
@@ -104,12 +110,30 @@ public sealed class UpcomingGamesService(
             }
         }
 
-        dbContext.UpcomingGames.RemoveRange(saved.Values.Where(game => !wishlist.Contains(game.SteamAppId)));
+        // Steam can stop answering for a game it took down, or only for a moment.
+        dbContext.UpcomingGames.RemoveRange(saved.Values.Where(game =>
+            !wishlist.Contains(game.SteamAppId) || now - game.UpdatedAt > KeepUnconfirmed));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static bool IsRpg(HashSet<string> tags) =>
         tags.Any(tag => tag.EndsWith("RPG", StringComparison.OrdinalIgnoreCase));
+
+    // Expansions stay: they are DLC too.
+    private static bool IsExtra(SteamStoreItem item) =>
+        item.Type is DemoType or MusicType ||
+        ExtraNames.Any(name => item.Name!.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+    private static string ReadPlayers(List<int> ids)
+    {
+        var names = PlayerCategories.Where(category => ids.Contains(category.Id)).Select(category => category.Name).ToList();
+        if (ids.Contains(MultiplayerCategory) && !names.Exists(name => name != PlayerCategories[0].Name))
+        {
+            names.Add("Multiplayer");
+        }
+
+        return string.Join(", ", names);
+    }
 
     private static void Update(
         UpcomingGame game,
@@ -128,7 +152,6 @@ public sealed class UpcomingGamesService(
 
         var summary = item.BasicInfo?.ShortDescription?.Trim() ?? string.Empty;
         var facts = GameplayFacts.Read(tags, summary, item.FullDescriptionBbcode ?? string.Empty);
-        var playerIds = item.Categories?.PlayerIds ?? [];
         game.Title = Shorten(item.Name!.Trim(), UpcomingGameConfiguration.TitleLength);
         game.Summary = Shorten(summary, UpcomingGameConfiguration.TextLength);
         game.ReleaseDate = date;
@@ -139,9 +162,7 @@ public sealed class UpcomingGamesService(
         game.PartyQuote = facts.PartyQuote;
         game.HasTownBuilding = facts.HasTownBuilding;
         game.TownBuildingQuote = facts.TownBuildingQuote;
-        game.Players = string.Join(", ", PlayerCategories
-            .Where(category => playerIds.Contains(category.Id))
-            .Select(category => category.Name));
+        game.Players = ReadPlayers(item.Categories?.PlayerIds ?? []);
         game.UpdatedAt = now;
     }
 

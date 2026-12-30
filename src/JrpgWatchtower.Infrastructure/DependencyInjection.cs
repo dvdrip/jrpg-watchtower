@@ -94,6 +94,7 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(SteamOptions.SectionName));
         services.AddHttpClient<SteamStoreClient>(client =>
         {
+            client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Tavern-Board/1.0");
         });

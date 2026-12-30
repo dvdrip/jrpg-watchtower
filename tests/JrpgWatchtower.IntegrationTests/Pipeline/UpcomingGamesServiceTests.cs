@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using JrpgWatchtower.Application.DTOs;
 using JrpgWatchtower.Application.Interfaces;
+using JrpgWatchtower.Core.Entities;
 using JrpgWatchtower.Core.Enums;
 using JrpgWatchtower.Infrastructure.Steam;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,49 @@ public class UpcomingGamesServiceTests : PipelineTest
         Assert.NotNull(game.ReleaseChangedAt);
         Assert.Null(game.PreviousReleaseDate);
         Assert.Equal(ReleasePrecision.Month, game.ReleasePrecision);
+    }
+
+    [SqlFact]
+    public async Task Refresh_KeepsThePreviousDateWhenAGameIsDelayed()
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_full");
+        await RefreshAsync(steam);
+
+        steam.Items[1] = Item(1, "Suikoden", March3 + (90 * 86400), "date_quarter");
+        var game = Assert.Single(await RefreshAsync(steam));
+
+        Assert.Equal(new DateOnly(2027, 3, 3), game.PreviousReleaseDate);
+        Assert.Equal(ReleasePrecision.Day, game.PreviousReleasePrecision);
+        Assert.Equal(new DateOnly(2027, 6, 1), game.ReleaseDate);
+        Assert.Equal(ReleasePrecision.Quarter, game.ReleasePrecision);
+    }
+
+    [SqlFact]
+    public async Task Refresh_DropsAGameSteamHasNotConfirmedForAWeek()
+    {
+        await SeedAsync(
+            new UpcomingGame { SteamAppId = 1, Title = "Taken down", UpdatedAt = DateTimeOffset.UtcNow.AddDays(-8) },
+            new UpcomingGame { SteamAppId = 2, Title = "Missing since today", UpdatedAt = DateTimeOffset.UtcNow.AddHours(-1) });
+        var steam = new FakeSteam();
+        steam.Items[1] = new { appid = 1, success = 2 };
+        steam.Items[2] = new { appid = 2, success = 2 };
+
+        Assert.Equal("Missing since today", Assert.Single(await RefreshAsync(steam)).Title);
+    }
+
+    [SqlFact]
+    public async Task Refresh_SkipsDemosAndSoundtracksButKeepsExpansions()
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden Demo", March3, "date_full", type: 1);
+        steam.Items[2] = Item(2, "Suikoden Digital Soundtrack", March3, "date_full", type: 4);
+        steam.Items[3] = Item(3, "Songs of the Past", March3, "date_full", type: 4, players: [2, 1]);
+
+        var game = Assert.Single(await RefreshAsync(steam));
+
+        Assert.Equal("Songs of the Past", game.Title);
+        Assert.Equal("Single-player, Multiplayer", game.Players);
     }
 
     [SqlFact]
@@ -103,15 +147,16 @@ public class UpcomingGamesServiceTests : PipelineTest
         return games;
     }
 
-    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1) => new
+    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1, int type = 0, int[]? players = null) => new
     {
         appid = id,
         success = 1,
+        type,
         name,
         basic_info = new { short_description = "An adventure." },
         release = new { steam_release_date = date, is_coming_soon = comingSoon, coming_soon_display = display },
         tags = new[] { new { tagid = tag, weight = 10 }, new { tagid = 2, weight = 5 } },
-        categories = new { supported_player_categoryids = new[] { 2, 38 } },
+        categories = new { supported_player_categoryids = players ?? [2, 38] },
         full_description_bbcode = "[p]Recruit seven heroes.[/p]"
     };
 
