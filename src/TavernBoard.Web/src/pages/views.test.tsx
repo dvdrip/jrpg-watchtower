@@ -480,7 +480,7 @@ describe('Articles', () => {
     expect(url()).toBe('/articles?status=Approved');
   });
 
-  it('shows the Markdown as text with the publication history', async () => {
+  it('shows the article safely with the publication history', async () => {
     get('/articles/article-1', data.articleDetail);
     renderApp('/articles/article-1');
     expect(await screen.findByText(/<img src=x onerror=/)).toBeInTheDocument();

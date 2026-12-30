@@ -17,13 +17,15 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
     );
   }
   // The text can be written by anyone, so the real host is always visible.
+  const showsHost =
+    typeof children === 'string' && (children === url.host || `www.${children}` === url.host);
   return (
     <span>
       <a href={url.href} target="_blank" rel="noopener noreferrer">
         {children ?? url.href}
         <span className="visually-hidden"> (opens in a new tab)</span>
       </a>
-      {children ? <span className="host"> {url.host}</span> : null}
+      {children && !showsHost ? <span className="host"> {url.host}</span> : null}
     </span>
   );
 }
