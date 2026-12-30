@@ -20,7 +20,7 @@ public sealed class OllamaClient(HttpClient httpClient, IOptions<LocalAiOptions>
     // the much slower processor, so the large size is only for requests that need it.
     private const int ContextTokens = 6144;
     private const int LargeContextTokens = 16384;
-    private const int MaxAnswerTokens = 2048;
+    private const int BaseAnswerTokens = 2048;
 
     public async Task<AiOutput<T>> GenerateAsync<T>(AiRequest request, CancellationToken cancellationToken)
         where T : class
@@ -60,9 +60,11 @@ public sealed class OllamaClient(HttpClient httpClient, IOptions<LocalAiOptions>
     }
 
     // A token is about four characters of English. Counting three leaves room for names and numbers.
+    // The schema isn't part of the prompt, but a longer one means a longer answer.
     private static int GetContextTokens(AiRequest request)
     {
-        var length = request.SystemMessage.Length + request.UserMessage.Length + request.Schema.ToJsonString().Length;
-        return length / 3 + MaxAnswerTokens <= ContextTokens ? ContextTokens : LargeContextTokens;
+        var prompt = (request.SystemMessage.Length + request.UserMessage.Length) / 3;
+        var answer = BaseAnswerTokens + (request.Schema.ToJsonString().Length / 20);
+        return prompt + answer <= ContextTokens ? ContextTokens : LargeContextTokens;
     }
 }

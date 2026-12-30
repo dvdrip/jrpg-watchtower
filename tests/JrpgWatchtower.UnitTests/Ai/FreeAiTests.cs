@@ -128,6 +128,18 @@ public class FreeAiTests
     }
 
     [Fact]
+    public async Task Local_PostWithManySentencesStillFitsOnTheGraphicsCard()
+    {
+        local.Reply = OllamaAnswer(Reading([.. Enumerable.Repeat("PatchOrHotfix", 40)]));
+        var post = string.Join(' ', Enumerable.Range(10, 40).Select(number => $"Fact {number} {new string('a', 88)}."));
+
+        await new OfficialPostResearchService(Client(hasGemini: false)).ResearchAsync(
+            new StoryResearchRequest("Update", post, Url) { IsOfficialPost = true });
+
+        Assert.Equal(6144, (int)local.Body!["options"]!["num_ctx"]!);
+    }
+
+    [Fact]
     public async Task Local_CutOffAnswerIsAnError()
     {
         local.Reply = (HttpStatusCode.OK, """{"message":{"content":"{}"},"done_reason":"length"}""");
@@ -139,16 +151,16 @@ public class FreeAiTests
     [Fact]
     public async Task Research_ClaimsAndSummaryAreSentencesOfThePost()
     {
-        gemini.Reply = GeminiAnswer(Reading("PatchOrHotfix", "NotNews", "ReleaseDate"));
+        gemini.Reply = GeminiAnswer(Reading("PatchOrHotfix", "Context", "ReleaseDate"));
 
-        var research = await ReadPostAsync("Patch 1.2 is out now. Hello! The game will not be released on Switch 2.");
+        var research = await ReadPostAsync("Patch 1.2 is out now. It is new. The game will not be released on Switch 2.");
 
         Assert.Equal(
-            ["The game will not be released on Switch 2.", "Hello!", "Patch 1.2 is out now."],
+            ["The game will not be released on Switch 2.", "It is new.", "Patch 1.2 is out now."],
             research.Claims.Select(claim => claim.Text));
         Assert.All(research.Claims, claim => Assert.True(claim.IsConfirmed));
         Assert.All(research.Claims, claim => Assert.Equal([Url], claim.SupportingSourceUrls));
-        Assert.Equal("The game will not be released on Switch 2. Hello! Patch 1.2 is out now.", research.Summary);
+        Assert.Equal("The game will not be released on Switch 2. It is new. Patch 1.2 is out now.", research.Summary);
         Assert.Equal([true, true, false], research.Claims.Select(claim => claim.IsMainNews));
         var source = Assert.Single(research.Sources);
         Assert.Equal("Game (Steam)", source.Publisher);
@@ -187,13 +199,23 @@ public class FreeAiTests
     }
 
     [Fact]
-    public async Task Research_KeepsContextOnlyNextToNews()
+    public async Task Research_KeepsContextFarFromTheNews()
     {
-        gemini.Reply = GeminiAnswer(Reading("ReleaseDate", "Context", "Context", "NotNews"));
+        gemini.Reply = GeminiAnswer(Reading("ReleaseDate", "NotNews", "Context"));
 
-        var research = await ReadPostAsync("It is out in May. Not on Switch. We like tea. Bye.");
+        var research = await ReadPostAsync("Out in May. Thanks, all! Not on Switch.");
 
-        Assert.Equal(["It is out in May.", "Not on Switch."], research.Claims.Select(claim => claim.Text));
+        Assert.Equal(["Out in May.", "Not on Switch."], research.Claims.Select(claim => claim.Text));
+    }
+
+    [Fact]
+    public async Task Research_HopeBeforeTheMainNewsIsNotAFact()
+    {
+        gemini.Reply = GeminiAnswer(Reading("NotNews", "ReleaseDate"));
+
+        var research = await ReadPostAsync("We hope to reach Switch 2 soon. Out in May.");
+
+        Assert.Equal("Out in May.", Assert.Single(research.Claims).Text);
     }
 
     [Fact]

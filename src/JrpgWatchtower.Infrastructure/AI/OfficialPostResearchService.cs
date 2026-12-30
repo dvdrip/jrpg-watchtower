@@ -123,10 +123,11 @@ public sealed partial class OfficialPostResearchService(IStructuredAiClient clie
 
         // The sentence before the main news often says which game it is about.
         var main = news[0];
-        int[] mainNews = main > 0 && !IsQuestion(sentences[main - 1]) ? [main, main - 1] : [main];
+        int[] mainNews = main > 0 && kinds[main - 1] != NewsKind.NotNews ? [main, main - 1] : [main];
+
+        // All context stays, because a limit such as "Not on Switch" can be far from the news it limits.
         var otherNews = news
-            .Concat(news.SelectMany(index => new[] { index - 1, index + 1 })
-                .Where(index => index >= 0 && index < sentences.Length && kinds[index] == NewsKind.Context))
+            .Concat(Enumerable.Range(0, sentences.Length).Where(index => kinds[index] == NewsKind.Context))
             .Except(mainNews)
             .Order();
         return (mainNews.Select(index => sentences[index]).ToArray(), otherNews.Select(index => sentences[index]).ToArray());
