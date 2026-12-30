@@ -41,7 +41,7 @@ dotnet ef database update --project src/TavernBoard.Infrastructure/TavernBoard.I
 
 ### Moving from JRPG Watchtower
 
-The app had this name before v0.6. To keep your data, stop the API and worker, then rename the database before you run the new version. Run this in any SQL tool, connected to `master`:
+The app had this name before v0.6. To keep your data, let running jobs finish, stop the API and worker, then rename the database before you run the new version. Run this in any SQL tool, connected to `master`:
 
 ```sql
 ALTER DATABASE JrpgWatchtower SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
