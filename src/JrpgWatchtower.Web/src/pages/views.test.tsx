@@ -75,7 +75,7 @@ describe('Coming soon data', () => {
     hasParty: false,
     partyQuote: null,
     partySize: null,
-    hasRecruiting: false,
+    hasRecruiting: null,
     recruitCount: null,
   };
 
@@ -95,6 +95,32 @@ describe('Coming soon data', () => {
     expect(other.querySelector('img')).toBeNull();
     expect(other).toHaveTextContent('No date yet');
     expect(within(other).getAllByText('Not stated')).toHaveLength(3);
+  });
+
+  it('keeps story text and unadvertised totals closed until asked', async () => {
+    get('/upcoming-games', [{ ...data.upcomingGame, recruitCount: '14', isRecruitCountSpoiler: true }]);
+    const { user } = renderApp('/coming-soon');
+    const quest = await screen.findByRole('article', { name: /Romancing/ });
+    expect(within(quest).getByText('A full remake.')).not.toBeVisible();
+    expect(within(quest).getByText('“Recruit over twenty allies”', { exact: false })).not.toBeVisible();
+    await user.click(within(quest).getByText(/^Description/));
+    expect(within(quest).getByText('A full remake.')).toBeVisible();
+
+    expect(quest).toHaveTextContent('RecruitingYes');
+    expect(quest).not.toHaveTextContent('14');
+    await user.click(within(quest).getByRole('button', { name: 'Show total for Romancing SaGa 3' }));
+    expect(quest).toHaveTextContent('Recruiting14 characters');
+    await user.click(within(quest).getByRole('button', { name: 'Hide total for Romancing SaGa 3' }));
+    expect(quest).not.toHaveTextContent('14');
+  });
+
+  it('says no only for a game someone checked', async () => {
+    get('/upcoming-games', [{ ...undated, partySize: 'Solo', hasRecruiting: false, hasTownBuilding: null }]);
+    renderApp('/coming-soon');
+    const quest = await screen.findByRole('article', { name: /The Witcher 4/ });
+    expect(quest).toHaveTextContent('PartySolo');
+    expect(quest).toHaveTextContent('RecruitingNo');
+    expect(quest).toHaveTextContent('Town buildingNot stated');
   });
 
   it('keeps tactical and mixed games under the wider combat filters', async () => {

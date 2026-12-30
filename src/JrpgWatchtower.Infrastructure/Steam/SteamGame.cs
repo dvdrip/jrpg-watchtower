@@ -93,6 +93,7 @@ internal static class SteamGame
 
         var summary = item.BasicInfo?.ShortDescription?.Trim() ?? string.Empty;
         var facts = GameplayFacts.Read(tags, summary, item.FullDescriptionBbcode ?? string.Empty);
+        var known = CheckedGame.BySteamAppId.GetValueOrDefault(game.SteamAppId);
         game.Title = Shorten(item.Name!.Trim(), UpcomingGameConfiguration.TitleLength);
         game.Summary = Shorten(summary, UpcomingGameConfiguration.TextLength);
         game.ImageUrl = ReadImageUrl(item.Assets);
@@ -103,12 +104,13 @@ internal static class SteamGame
         game.ReviewCount = item.Reviews?.SummaryFiltered?.ReviewCount;
         game.IsEarlyAccess = item.Release!.IsEarlyAccess;
         game.Combat = facts.Combat;
-        game.HasParty = facts.HasParty;
+        game.HasParty = known?.PartySize is { } size ? size != CheckedGame.Solo : facts.HasParty;
         game.PartyQuote = facts.PartyQuote;
-        game.PartySize = facts.PartySize;
-        game.HasRecruiting = facts.HasRecruiting;
-        game.RecruitCount = facts.RecruitCount;
-        game.HasTownBuilding = facts.HasTownBuilding;
+        game.PartySize = known?.PartySize ?? facts.PartySize;
+        game.HasRecruiting = known?.HasRecruiting ?? (facts.HasRecruiting ? true : null);
+        game.RecruitCount = known?.HasRecruiting is null ? facts.RecruitCount : known.RecruitCount;
+        game.IsRecruitCountSpoiler = known?.IsRecruitCountSpoiler ?? false;
+        game.HasTownBuilding = known?.HasTownBuilding ?? (facts.HasTownBuilding ? true : null);
         game.TownBuildingQuote = facts.TownBuildingQuote;
         game.Players = ReadPlayers(item.Categories?.PlayerIds ?? []);
         game.UpdatedAt = now;

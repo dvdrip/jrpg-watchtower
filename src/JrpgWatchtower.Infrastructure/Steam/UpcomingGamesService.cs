@@ -44,6 +44,7 @@ public sealed class UpcomingGamesService(
                 game.PartySize,
                 game.HasRecruiting,
                 game.RecruitCount,
+                game.IsRecruitCountSpoiler,
                 game.HasTownBuilding,
                 game.TownBuildingQuote,
                 game.Players,

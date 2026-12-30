@@ -54,6 +54,7 @@ public sealed class ReleasedGamesService(
                 game.PartySize,
                 game.HasRecruiting,
                 game.RecruitCount,
+                game.IsRecruitCountSpoiler,
                 game.HasTownBuilding,
                 game.TownBuildingQuote,
                 game.Players,
