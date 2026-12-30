@@ -99,6 +99,7 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Tavern-Board/1.0");
         });
         services.AddScoped<IUpcomingGamesService, UpcomingGamesService>();
+        services.AddScoped<IReleasedGamesService, ReleasedGamesService>();
 
         return services;
     }

@@ -6,6 +6,8 @@ import { ErrorBoundary } from './ErrorBoundary.tsx';
 const NAV = [
   { to: '/', label: 'Overview' },
   { to: '/coming-soon', label: 'Coming soon' },
+  { to: '/just-released', label: 'Just released' },
+  { to: '/already-out', label: 'Already out' },
   { to: '/watchlist', label: 'Watchlist' },
   { to: '/sources', label: 'Sources' },
   { to: '/news', label: 'News' },

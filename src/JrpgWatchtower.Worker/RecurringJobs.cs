@@ -27,14 +27,20 @@ public sealed class RecurringJobs(
         RunExclusiveAsync("upcoming-games", () =>
             services.GetRequiredService<IUpcomingGamesService>().RefreshAsync(cancellationToken));
 
+    // Shares the lock because both jobs save to the same table. It waits its turn, since its next run is hours away.
+    public Task RefreshReleasedGamesAsync(CancellationToken cancellationToken) =>
+        RunExclusiveAsync("upcoming-games", () =>
+            services.GetRequiredService<IReleasedGamesService>().RefreshAsync(cancellationToken),
+            TimeSpan.FromMinutes(2));
+
     // The processors treat half-finished work as interrupted, so two runs must never overlap.
-    private async Task RunExclusiveAsync(string jobName, Func<Task> run)
+    private async Task RunExclusiveAsync(string jobName, Func<Task> run, TimeSpan wait = default)
     {
         using var connection = storage.GetConnection();
         IDisposable jobLock;
         try
         {
-            jobLock = connection.AcquireDistributedLock($"jrpg-watchtower:{jobName}", TimeSpan.Zero);
+            jobLock = connection.AcquireDistributedLock($"jrpg-watchtower:{jobName}", wait);
         }
         catch (DistributedLockTimeoutException)
         {

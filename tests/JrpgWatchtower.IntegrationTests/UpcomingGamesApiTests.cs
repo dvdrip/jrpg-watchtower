@@ -24,6 +24,23 @@ public class UpcomingGamesApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
+    public async Task Lists_KeepReleasedGamesApartFromUpcomingOnes()
+    {
+        var released = Game(2, "Metaphor", new(2024, 10, 11), ReleasePrecision.Day);
+        released.IsReleased = true;
+        released.Match = 2;
+        released.ReviewPercent = 89;
+        await Fixture.SeedAsync(Game(1, "Suikoden STAR LEAP", null, ReleasePrecision.Unknown), released);
+
+        Assert.Equal(["Suikoden STAR LEAP"], Strings(await GetAsync("/api/upcoming-games"), "title"));
+        var game = Assert.Single((await GetAsync("/api/released-games")).EnumerateArray());
+        Assert.Equal("Metaphor", game.GetProperty("title").GetString());
+        Assert.Equal(89, game.GetProperty("reviewPercent").GetInt32());
+        Assert.False(game.GetProperty("isRecent").GetBoolean());
+        Assert.False(game.GetProperty("isWishlisted").GetBoolean());
+    }
+
+    [Fact]
     public async Task Hidden_CanBeSetAndUndone()
     {
         var game = Game(1, "Astonishia Story", null, ReleasePrecision.Unknown);
