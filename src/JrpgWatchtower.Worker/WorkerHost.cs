@@ -39,5 +39,9 @@ public static class WorkerHost
             "substack-publishing",
             jobs => jobs.PublishArticlesAsync(CancellationToken.None),
             "*/15 * * * *");
+        manager.AddOrUpdate<RecurringJobs>(
+            "upcoming-games",
+            jobs => jobs.RefreshUpcomingGamesAsync(CancellationToken.None),
+            "5 * * * *");
     }
 }

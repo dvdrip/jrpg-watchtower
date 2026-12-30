@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { UpcomingGame } from '../api/types.ts';
 import * as data from '../test/data.ts';
 import { renderApp } from '../test/render.tsx';
 import { server } from '../test/server.ts';
@@ -14,6 +15,13 @@ const emptySummary = { ...data.summary, activeSources: 0, activeWatchlistEntries
 describe.each([
   { view: 'Overview', path: '/', api: '/dashboard/summary', empty: emptySummary, text: 'No failed jobs.' },
   { view: 'Watchlist', path: '/watchlist', api: '/watchlist', empty: [], text: 'Nothing on watch' },
+  {
+    view: 'Coming soon',
+    path: '/coming-soon',
+    api: '/upcoming-games',
+    empty: [],
+    text: 'No upcoming games yet',
+  },
   { view: 'Sources', path: '/sources', api: '/sources', empty: [], text: 'No sources yet' },
   { view: 'News', path: '/news', api: '/news', empty: data.paged([]), text: 'No news items yet' },
   { view: 'Articles', path: '/articles', api: '/articles', empty: data.paged([]), text: 'No articles yet' },
@@ -47,6 +55,51 @@ describe.each([
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Coming soon data', () => {
+  const undated: UpcomingGame = {
+    ...data.upcomingGame,
+    id: 'upcoming-2',
+    title: 'The Witcher 4',
+    releaseDate: null,
+    releasePrecision: 'Unknown',
+    previousReleaseDate: null,
+    previousReleasePrecision: 'Unknown',
+    releaseChangedAt: null,
+    combat: 'Action',
+    hasParty: false,
+    partyQuote: null,
+  };
+
+  it('shows when a game is out and how it plays', async () => {
+    get('/upcoming-games', [data.upcomingGame, undated]);
+    renderApp('/coming-soon');
+    const row = await screen.findByRole('row', { name: /Romancing SaGa 3/ });
+    expect(row).toHaveTextContent('Feb 4, 2027');
+    expect(row).toHaveTextContent('Was 2027, changed 2 hours ago');
+    expect(row).toHaveTextContent('Turn-based');
+    expect(row).toHaveTextContent('“Recruit over twenty allies”');
+    expect(within(row).getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/4214960');
+    const other = screen.getByRole('row', { name: /The Witcher 4/ });
+    expect(other).toHaveTextContent('No date yet');
+    expect(within(other).getAllByText('Not stated')).toHaveLength(2);
+  });
+
+  it('filters by combat, party and date', async () => {
+    get('/upcoming-games', [data.upcomingGame, undated]);
+    const { user } = renderApp('/coming-soon');
+    await user.selectOptions(await screen.findByLabelText('Combat'), 'Action');
+    expect(screen.getByText(/^1 game,/)).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Romancing/ })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('Party only'));
+    expect(screen.getByText('No games match these filters')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Combat'), '');
+    await user.click(screen.getByLabelText('Party only'));
+    await user.click(screen.getByLabelText('Has a date'));
+    expect(screen.queryByRole('row', { name: /Witcher/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Romancing/ })).toBeInTheDocument();
   });
 });
 

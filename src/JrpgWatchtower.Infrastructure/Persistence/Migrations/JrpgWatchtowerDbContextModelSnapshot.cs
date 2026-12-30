@@ -17,7 +17,7 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -420,6 +420,79 @@ namespace JrpgWatchtower.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ResearchReports", (string)null);
+                });
+
+            modelBuilder.Entity("JrpgWatchtower.Core.Entities.UpcomingGame", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Combat")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("HasParty")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasTownBuilding")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsEarlyAccess")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PartyQuote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Players")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("PreviousReleaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("PreviousReleasePrecision")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ReleaseChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly?>("ReleaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ReleasePrecision")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SteamAppId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TownBuildingQuote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SteamAppId")
+                        .IsUnique();
+
+                    b.ToTable("UpcomingGames", (string)null);
                 });
 
             modelBuilder.Entity("JrpgWatchtower.Core.Entities.WatchlistAlias", b =>
