@@ -10,6 +10,7 @@ The game pages, news feeds, dashboard and Docker setup are built. Automated test
 
 - The release workflow on GitHub
 - Docker starting the app again after a PC restart
+- A News story from a real release date change on Steam
 
 Report security problems through [GitHub's private form](https://github.com/dvdrip/tavern-board/security/advisories/new), not in a public issue.
 
