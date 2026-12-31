@@ -4,7 +4,7 @@ Tavern Board is a self-hosted .NET and React app for following RPGs: JRPGs, CRPG
 
 ## Status
 
-The game pages, news feeds, dashboard and Docker setup are built. Automated tests cover the code, and CI starts the Docker setup on every pull request. There is no release yet.
+The game pages, news feeds, dashboard and Docker setup are built. Automated tests cover the code, and CI starts the Docker setup on every pull request. Finished versions are on the [Releases page](https://github.com/dvdrip/tavern-board/releases).
 
 ### Not tested yet
 
@@ -162,3 +162,5 @@ To leave out games you own too, create a free [Steam Web API key](https://steamc
 The code is under the [MIT License](LICENSE). The Alegreya font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/Alegreya-LICENSE.txt).
 
 The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0). The [crew sprites](docs/crew/README.md) are original art under the MIT License. The characters belong to their game publishers.
+
+Each release zip lists the other software inside it in its `licenses` folder. Most of it is MIT. Hangfire is LGPL, and Microsoft's SQL Server library has its own terms, which you accept by using a release.

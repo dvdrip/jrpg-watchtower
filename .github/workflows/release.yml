@@ -23,9 +23,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Only release commits that are on main
+      - name: Only release commits that are on main and have release notes
         if: github.ref_type == 'tag'
-        run: git merge-base --is-ancestor HEAD origin/main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          test -f "docs/releases/$GITHUB_REF_NAME.md"
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -36,7 +38,10 @@ jobs:
       - run: |
           dotnet publish src/TavernBoard.Api -c Release -r win-x64 --self-contained false -o out/api
           dotnet publish src/TavernBoard.Worker -c Release -r win-x64 --self-contained false -o out/worker
+      # EF builds this in a temporary project, which only reads our targets file if told to.
       - name: Build the database migration tool
+        env:
+          DirectoryBuildTargetsPath: ${{ github.workspace }}/src/Directory.Build.targets
         run: |
           mkdir -p out/database
           dotnet tool restore
@@ -50,6 +55,8 @@ jobs:
           npm ci
           npm run build
           cp -r dist ../../out/api/wwwroot
+      - name: Add the licenses
+        run: node scripts/licenses.mjs out
       - run: |
           mkdir packages
           cd out
@@ -72,5 +79,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: gh run download "$GITHUB_RUN_ID" --name packages --dir packages
-      - run: gh release create "$TAG" packages/*.zip --verify-tag --generate-notes
+      - run: gh release create "$TAG" packages/*.zip --verify-tag --title "Tavern Board $TAG" --notes-file "docs/releases/$TAG.md"
