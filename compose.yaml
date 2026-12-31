@@ -4,6 +4,7 @@ name: tavern-board
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Copy .env.example to .env and set SA_PASSWORD}
@@ -55,10 +56,25 @@ services:
     build:
       context: .
       target: app
+    restart: unless-stopped
     environment:
       ConnectionStrings__TavernBoard: Server=sql;Database=TavernBoard;User Id=tavern_app;Password=${APP_PASSWORD};TrustServerCertificate=True
     ports:
       - "127.0.0.1:8080:8080"
+    depends_on:
+      login:
+        condition: service_completed_successfully
+
+  # Checks for news and games. It has no AI or Substack settings, so it never writes or publishes articles.
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__TavernBoard: Server=sql;Database=TavernBoard;User Id=tavern_app;Password=${APP_PASSWORD};TrustServerCertificate=True
+      Steam__WishlistId: ${STEAM_WISHLIST_ID:-}
+      Editorial__MinimumNewsworthinessScore: ${MINIMUM_NEWSWORTHINESS_SCORE:-65}
     depends_on:
       login:
         condition: service_completed_successfully

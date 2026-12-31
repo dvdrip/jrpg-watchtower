@@ -103,6 +103,17 @@ jobs:
           # These read tables, so they fail if the migrations didn't run.
           curl -fsS http://localhost:8080/api/dashboard/summary
           curl -fsS http://localhost:8080/api/upcoming-games
+      # Hangfire lists the worker here once it runs.
+      - name: Check that the worker runs
+        run: |
+          . ./.env
+          for _ in $(seq 60); do
+            if docker compose exec -T -e SQLCMDPASSWORD="$APP_PASSWORD" sql \
+              /opt/mssql-tools18/bin/sqlcmd -C -b -h -1 -W -S localhost -d TavernBoard -U tavern_app \
+              -Q "SET NOCOUNT ON; SELECT 'running' FROM HangFire.Server" | grep running; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Check that the app's login is limited
         run: |
           . ./.env
