@@ -24,7 +24,8 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 - `src/TavernBoard.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docker/` - SQL script for the app's database login
-- `docs/` - architecture, API contract, roadmap and the review bots' pictures
+- `scripts/` - collects the licenses for a release
+- `docs/` - architecture, API contract, roadmap, release notes and the review bots' pictures
 
 ## Set up
 

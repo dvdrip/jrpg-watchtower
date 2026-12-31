@@ -1,5 +1,6 @@
 // Adds a licenses folder to each release package. Usage: node scripts/licenses.mjs <out folder>
 // Stops if a package has a license nobody has checked yet.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,14 +8,21 @@ import path from 'node:path';
 const out = process.argv[2];
 const nuget = process.env.NUGET_PACKAGES ?? path.join(os.homedir(), '.nuget/packages');
 
-// Packages with their own license file, read and fine to pass on.
+// Packages with their own license file, read and fine to pass on. The hash is of that file, so new terms stop the build.
+const hangfire = { license: 'LGPL-3.0-or-later', file: 'LICENSE.md', hash: '11af7cb3d94c7184' };
 const checked = {
-  'Hangfire.AspNetCore': 'LGPL-3.0-or-later',
-  'Hangfire.Core': 'LGPL-3.0-or-later',
-  'Hangfire.NetCore': 'LGPL-3.0-or-later',
-  'Hangfire.SqlServer': 'LGPL-3.0-or-later',
-  'Microsoft.Data.SqlClient.SNI.runtime': 'Microsoft Software License Terms',
+  'Hangfire.AspNetCore': hangfire,
+  'Hangfire.Core': hangfire,
+  'Hangfire.NetCore': hangfire,
+  'Hangfire.SqlServer': hangfire,
+  'Microsoft.Data.SqlClient.SNI.runtime': { license: 'Microsoft Software License Terms', file: 'LICENSE.txt', hash: '93ad83176f749919' },
 };
+
+// Digits don't count, so a new copyright year isn't a change.
+function hashLicense(file) {
+  const text = fs.readFileSync(file, 'utf8').replace(/[\d\s]/g, '');
+  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+}
 
 const mit = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -60,12 +68,22 @@ for (const part of fs.readdirSync(out)) {
     const source = path.join(nuget, name.toLowerCase(), version);
     const nuspec = fs.readFileSync(path.join(source, `${name.toLowerCase()}.nuspec`), 'utf8');
     const read = tag => nuspec.match(new RegExp(`<${tag}[^>]*>([^<]*)`))?.[1].trim();
-    const license = checked[name] ?? (/<license type="expression">MIT</.test(nuspec) && 'MIT');
+    const known = checked[name];
+    const license = known
+      ? hashLicense(path.join(source, known.file)) === known.hash && known.license
+      : /<license type="expression">MIT</.test(nuspec) && 'MIT';
     if (!license) {
       problems.push(`${part}: check the license of ${name} ${version}`);
       continue;
     }
     lines.push(`${name} ${version}\n  ${license}. ${read('copyright') || `Copyright (c) ${read('authors')}`}`);
+    if (license.startsWith('LGPL')) {
+      // The LGPL asks for a way to get the source.
+      const url = nuspec.match(/<repository[^>]* url="([^"]+)"/)?.[1];
+      const commit = nuspec.match(/<repository[^>]* commit="([^"]+)"/)?.[1];
+      if (url && commit) lines.push(`  Source code: ${url}, commit ${commit}`);
+      else problems.push(`${part}: no source link for ${name} ${version}`);
+    }
     for (const file of fs.readdirSync(source)) {
       if (/licen[sc]e|notice|copying/i.test(file)) {
         fs.cpSync(path.join(source, file), path.join(licenses, name, file), { recursive: true });
@@ -78,12 +96,14 @@ for (const part of fs.readdirSync(out)) {
   fs.writeFileSync(path.join(licenses, 'README.txt'), `Tavern Board is under the MIT License in LICENSE.txt. This package also contains the software below.
 
 MIT packages use the text in MIT.txt with the copyright line shown here. A package with its own license or notice files has a folder here.
+
+By using this package you accept the Microsoft Software License Terms in Microsoft.Data.SqlClient.SNI.runtime/LICENSE.txt. They cover Microsoft's SQL Server library.
 ${part === 'api' ? '\nThe dashboard\'s packages are in wwwroot/licenses.md, and its font\'s license is in wwwroot/fonts.\n' : ''}
 ${lines.join('\n')}
 .NET app host (the .exe files)
   MIT. Copyright (c) .NET Foundation and Contributors
 `);
-  console.log(`${part}: ${lines.length} packages`);
+  console.log(`${part}: ${packages.length} packages`);
 }
 
 if (problems.length) {
