@@ -42,8 +42,8 @@ dotnet ef database update --project src/TavernBoard.Infrastructure/TavernBoard.I
 ### Updating
 
 1. Back up the database. An update can delete data that the app no longer uses.
-2. Stop the API and every worker. In Docker, run `docker compose down`.
-3. Update the code, update the database, then start the app again. In Docker, `docker compose up -d --build` does the last two.
+2. Stop the API and every worker. If Docker runs everything, use `docker compose down`.
+3. Update the code, update the database, then start the app again. If Docker runs everything, `docker compose up -d --build` does the last two.
 
 ## Run the API and worker
 
