@@ -8,7 +8,6 @@ The game pages, news feeds, dashboard and Docker setup are built. Automated test
 
 ### Not tested yet
 
-- Publishing a release from a tag
 - Docker starting the app again after a PC restart
 - A News story from a real release date change on Steam
 
