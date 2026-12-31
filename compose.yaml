@@ -65,7 +65,7 @@ services:
       login:
         condition: service_completed_successfully
 
-  # Checks for news and games. It has no AI or Substack settings, so it never writes or publishes articles.
+  # Checks for news and games.
   worker:
     build:
       context: .

@@ -125,7 +125,7 @@ export function SourceDialog({ source, onClose, onDone }: SourceDialogProps) {
         </Field>
         <Field
           label="Reliability"
-          hint="Affects verification. Use Official only for publishers and developers."
+          hint="Use Official only for publishers and developers."
           error={errors.fields.reliabilityLevel}
         >
           {(control) => (

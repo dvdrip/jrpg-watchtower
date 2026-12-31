@@ -25,14 +25,7 @@ public class NewsItem
     public DateTimeOffset? PublishedAt { get; set; }
     public DateTimeOffset DiscoveredAt { get; set; } = DateTimeOffset.UtcNow;
     public string ContentHash { get; set; } = string.Empty;
-    public NewsCategory Category { get; set; } = NewsCategory.Other;
-    public int RelevanceScore { get; set; }
-    public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.Pending;
-    public ProcessingStatus ProcessingStatus { get; set; } = ProcessingStatus.Discovered;
-    public bool IsDuplicate { get; set; }
-    public Guid? DuplicateOfNewsItemId { get; set; }
 
-    public NewsItem? DuplicateOf { get; set; }
     public ICollection<NewsItemSource> Sources { get; set; } = new List<NewsItemSource>();
 }
 

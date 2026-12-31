@@ -1,23 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { newsQuery } from '../api/queries.ts';
-import { PROCESSING_STATUSES, VERIFICATION_STATUSES, type NewsListItem } from '../api/types.ts';
+import type { NewsListItem } from '../api/types.ts';
 import type { Column } from '../components/DataTable.tsx';
-import { FilterCheckbox, FilterSelect, SearchBox } from '../components/Filters.tsx';
+import { FilterCheckbox, SearchBox } from '../components/Filters.tsx';
 import { Page } from '../components/Page.tsx';
 import { PagedResults } from '../components/PagedResults.tsx';
-import { Status } from '../components/StatusTag.tsx';
 import { Time } from '../components/Time.tsx';
-import { enumLabel } from '../lib/format.ts';
 import { useFromHere } from '../lib/useFromHere.ts';
 import { useListParams } from '../lib/useListParams.ts';
 import { useSearchDraft } from '../lib/useSearchDraft.ts';
 
-const FILTERS = {
-  processingStatus: PROCESSING_STATUSES,
-  verificationStatus: VERIFICATION_STATUSES,
-  watchlistOnly: ['true'],
-} as const;
+const FILTERS = { watchlistOnly: ['true'] } as const;
 
 export function NewsPage() {
   const { filters, search, page, setFilters } = useListParams(FILTERS);
@@ -40,20 +34,6 @@ export function NewsPage() {
         </>
       ),
     },
-    { header: 'Stage', cell: (item) => <Status value={item.processingStatus} /> },
-    { header: 'Verification', cell: (item) => <Status value={item.verificationStatus} /> },
-    { header: 'Category', cell: (item) => enumLabel(item.category) },
-    {
-      header: 'Relevance',
-      className: 'col-number',
-      // The score is 0 until the item is classified.
-      cell: (item) =>
-        item.processingStatus === 'Discovered' ? (
-          <span className="muted">Not scored</span>
-        ) : (
-          item.relevanceScore
-        ),
-    },
     { header: 'Published', cell: (item) => <Time value={item.publishedAt} empty="Unknown" /> },
   ];
 
@@ -65,18 +45,6 @@ export function NewsPage() {
           value={draft}
           onChange={setDraft}
           onSearch={() => applyFilters()}
-        />
-        <FilterSelect
-          label="Stage"
-          value={filters.processingStatus}
-          options={PROCESSING_STATUSES}
-          onChange={(processingStatus) => applyFilters({ processingStatus })}
-        />
-        <FilterSelect
-          label="Verification"
-          value={filters.verificationStatus}
-          options={VERIFICATION_STATUSES}
-          onChange={(verificationStatus) => applyFilters({ verificationStatus })}
         />
         <FilterCheckbox
           label="My games only"

@@ -22,49 +22,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("TavernBoard.Core.Entities.Article", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("BodyMarkdown")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTimeOffset>("GeneratedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid>("NewsItemId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Subtitle")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("WritingModel")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NewsItemId")
-                        .IsUnique();
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("Articles", (string)null);
-                });
-
             modelBuilder.Entity("TavernBoard.Core.Entities.ExcludedTopic", b =>
                 {
                     b.Property<Guid>("Id")
@@ -160,9 +117,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("Category")
-                        .HasColumnType("int");
-
                     b.Property<string>("ContentHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -175,12 +129,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("DiscoveredAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<Guid?>("DuplicateOfNewsItemId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<bool>("IsDuplicate")
-                        .HasColumnType("bit");
-
                     b.Property<string>("NormalizedUrl")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -191,35 +139,20 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
 
-                    b.Property<int>("ProcessingStatus")
-                        .HasColumnType("int");
-
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("RelevanceScore")
-                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<int>("VerificationStatus")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("ContentHash");
 
-                    b.HasIndex("DuplicateOfNewsItemId");
-
                     b.HasIndex("NormalizedUrl")
                         .IsUnique();
-
-                    b.HasIndex("ProcessingStatus");
-
-                    b.HasIndex("VerificationStatus");
 
                     b.ToTable("NewsItems", (string)null);
                 });
@@ -304,122 +237,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                     b.HasIndex("IsActive");
 
                     b.ToTable("NewsSources", (string)null);
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.ProcessingJob", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
-                    b.Property<int>("JobType")
-                        .HasColumnType("int");
-
-                    b.Property<Guid?>("NewsItemId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("StartedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("JobType");
-
-                    b.HasIndex("NewsItemId");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("ProcessingJobs", (string)null);
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.Publication", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("ArticleId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("ExternalPostId")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("ExternalUrl")
-                        .HasMaxLength(2048)
-                        .HasColumnType("nvarchar(2048)");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
-                    b.Property<string>("Platform")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset?>("PublishedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ArticleId");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("Publications", (string)null);
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.ResearchReport", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("ClaimsJson")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("ConfidenceScore")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("NewsItemId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("ResearchCompletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("Summary")
-                        .IsRequired()
-                        .HasMaxLength(8000)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("SupportingSourcesJson")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("VerificationStatus")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NewsItemId")
-                        .IsUnique();
-
-                    b.ToTable("ResearchReports", (string)null);
                 });
 
             modelBuilder.Entity("TavernBoard.Core.Entities.UpcomingGame", b =>
@@ -585,17 +402,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("TavernBoard.Core.Entities.Article", b =>
-                {
-                    b.HasOne("TavernBoard.Core.Entities.NewsItem", "NewsItem")
-                        .WithMany()
-                        .HasForeignKey("NewsItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("NewsItem");
-                });
-
             modelBuilder.Entity("TavernBoard.Core.Entities.ExcludedTopic", b =>
                 {
                     b.HasOne("TavernBoard.Core.Entities.WatchlistEntry", "WatchlistEntry")
@@ -616,16 +422,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                     b.Navigation("Franchise");
                 });
 
-            modelBuilder.Entity("TavernBoard.Core.Entities.NewsItem", b =>
-                {
-                    b.HasOne("TavernBoard.Core.Entities.NewsItem", "DuplicateOf")
-                        .WithMany()
-                        .HasForeignKey("DuplicateOfNewsItemId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("DuplicateOf");
-                });
-
             modelBuilder.Entity("TavernBoard.Core.Entities.NewsItemSource", b =>
                 {
                     b.HasOne("TavernBoard.Core.Entities.NewsItem", "NewsItem")
@@ -643,38 +439,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                     b.Navigation("NewsItem");
 
                     b.Navigation("NewsSource");
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.ProcessingJob", b =>
-                {
-                    b.HasOne("TavernBoard.Core.Entities.NewsItem", "NewsItem")
-                        .WithMany()
-                        .HasForeignKey("NewsItemId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("NewsItem");
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.Publication", b =>
-                {
-                    b.HasOne("TavernBoard.Core.Entities.Article", "Article")
-                        .WithMany("Publications")
-                        .HasForeignKey("ArticleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Article");
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.ResearchReport", b =>
-                {
-                    b.HasOne("TavernBoard.Core.Entities.NewsItem", "NewsItem")
-                        .WithMany()
-                        .HasForeignKey("NewsItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("NewsItem");
                 });
 
             modelBuilder.Entity("TavernBoard.Core.Entities.WatchlistAlias", b =>
@@ -703,11 +467,6 @@ namespace TavernBoard.Infrastructure.Persistence.Migrations
                     b.Navigation("Franchise");
 
                     b.Navigation("Game");
-                });
-
-            modelBuilder.Entity("TavernBoard.Core.Entities.Article", b =>
-                {
-                    b.Navigation("Publications");
                 });
 
             modelBuilder.Entity("TavernBoard.Core.Entities.Franchise", b =>

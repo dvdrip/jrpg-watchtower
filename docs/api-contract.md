@@ -13,12 +13,7 @@ Paged endpoints take `page` (from 1, default 1) and `pageSize` (1-100, default 2
 
 ```
 { activeWatchlistEntries, activeSources, totalNewsItems, discoveredLast24Hours,
-  newsByProcessingStatus: { [ProcessingStatus]: number },          // every enum value present
-  newsByVerificationStatus: { [VerificationStatus]: number },
-  articlesByStatus: { [ArticleStatus]: number },
-  publicationsByStatus: { [PublicationStatus]: number },
-  lastSourceCheckAt: string | null,
-  recentFailures: JobDto[] }                                         // newest 5 failed jobs
+  lastSourceCheckAt: string | null }
 ```
 
 ## Watchlist
@@ -44,26 +39,10 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 ## News
 
-`NewsListItemDto`: `{ id, title, originalUrl, publishedAt: string | null, discoveredAt, category, relevanceScore, verificationStatus, processingStatus, sourceNames: string[] }`
+`NewsListItemDto`: `{ id, title, originalUrl, publishedAt: string | null, discoveredAt, sourceNames: string[] }`
 
-- `GET /api/news?processingStatus=&verificationStatus=&watchlistOnly=&search=&page=&pageSize=` -> paged, newest `publishedAt` first (`discoveredAt` if that is missing or later); `search` matches title, at most 500 characters (400 above that); `watchlistOnly=true` keeps stories whose title or source name contains the name or an alias of an active watchlist entry as whole words (accents, ™, ® and apostrophe or dash styles don't matter; Japanese, Chinese and Korean names match anywhere), unless the title contains one of that entry's excluded topics
-- `GET /api/news/{id}` -> `NewsListItemDto` plus `{ description: string | null, sources: { name, url, title: string | null, isPrimarySource, isIndependentConfirmation }[], research: { summary, claims: { statement, isConfirmed, supportingSourceUrls: string[] }[], sources: { title, url }[], confidenceScore, verificationStatus, completedAt: string | null } | null, articleId: string | null, jobs: JobDto[] }`, or 404
-
-## Articles
-
-`ArticleListItemDto`: `{ id, newsItemId, title, subtitle: string | null, status, writingModel, generatedAt, latestPublication: PublicationDto | null }`
-
-`PublicationDto`: `{ id, articleId, articleTitle, platform, status, externalUrl: string | null, publishedAt: string | null, lastError: string | null }`
-
-- `GET /api/articles?status=&page=&pageSize=` -> paged, newest first
-- `GET /api/articles/{id}` -> `ArticleListItemDto` plus `{ bodyMarkdown, publications: PublicationDto[] }`, or 404
-- `GET /api/publications?status=&page=&pageSize=` -> paged `PublicationDto`
-
-## Jobs
-
-`JobDto`: `{ id, newsItemId: string | null, newsItemTitle: string | null, jobType, status, startedAt: string | null, completedAt: string | null, errorMessage: string | null }`
-
-- `GET /api/jobs?jobType=&status=&page=&pageSize=` -> paged, newest `startedAt` first
+- `GET /api/news?watchlistOnly=&search=&page=&pageSize=` -> paged, newest `publishedAt` first (`discoveredAt` if that is missing or later); `search` matches title, at most 500 characters (400 above that); `watchlistOnly=true` keeps stories whose title or source name contains the name or an alias of an active watchlist entry as whole words (accents, ™, ® and apostrophe or dash styles don't matter; Japanese, Chinese and Korean names match anywhere), unless the title contains one of that entry's excluded topics
+- `GET /api/news/{id}` -> `NewsListItemDto` plus `{ description: string | null, sources: { name, url, title: string | null, isPrimarySource, isIndependentConfirmation }[] }`, or 404
 
 ## Coming soon
 
@@ -79,5 +58,3 @@ Sources are deactivated, not deleted, because news items refer to them.
 ## Health
 
 - `GET /api/health` -> `{ status: "healthy", service: "TavernBoard.Api" }`. It only shows that the API is running; it doesn't check the database
-
-The API never approves or publishes anything: verification and publishing rules stay in the worker.

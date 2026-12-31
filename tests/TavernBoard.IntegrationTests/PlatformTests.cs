@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using TavernBoard.Application.DTOs;
 using TavernBoard.Application.Interfaces;
 using TavernBoard.Core.Entities;
-using TavernBoard.Core.Enums;
 
 namespace TavernBoard.IntegrationTests;
 
@@ -23,11 +22,9 @@ public class PlatformTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
-    public async Task Summary_CountsEverythingAndIncludesEmptyStatuses()
+    public async Task Summary_CountsEverything()
     {
         var recent = News("Recent", DateTimeOffset.UtcNow.AddHours(-1));
-        recent.ProcessingStatus = ProcessingStatus.Published;
-        recent.VerificationStatus = VerificationStatus.Verified;
         var old = News("Old", DateTimeOffset.UtcNow.AddHours(-30));
         var inactive = Source("Inactive");
         inactive.IsActive = false;
@@ -40,50 +37,20 @@ public class PlatformTests(ApiFixture fixture) : ApiTestBase(fixture)
             active,
             inactive,
             new WatchlistEntry { Game = new Game { Title = "A" } },
-            new WatchlistEntry { Game = new Game { Title = "B" }, IsActive = false },
-            new Article
-            {
-                NewsItem = recent,
-                Title = "Article",
-                BodyMarkdown = "Body",
-                Publications = [new() { Status = PublicationStatus.Failed }]
-            });
-        await Fixture.SeedAsync(Enumerable.Range(1, 6)
-            .Select(i => new ProcessingJob
-            {
-                Status = ProcessingJobStatus.Failed,
-                StartedAt = Now.AddHours(i),
-                ErrorMessage = $"error {i}"
-            })
-            .Append(new ProcessingJob { Status = ProcessingJobStatus.Succeeded, StartedAt = Now.AddDays(1) })
-            .ToArray<object>());
+            new WatchlistEntry { Game = new Game { Title = "B" }, IsActive = false });
 
         var summary = await GetAsync("/api/dashboard/summary");
 
         Assert.Equal(
             Sorted(
                 "activeWatchlistEntries", "activeSources", "totalNewsItems", "discoveredLast24Hours",
-                "newsByProcessingStatus", "newsByVerificationStatus", "articlesByStatus", "publicationsByStatus",
-                "lastSourceCheckAt", "recentFailures"),
+                "lastSourceCheckAt"),
             PropertyNames(summary));
         Assert.Equal(1, summary.GetProperty("activeWatchlistEntries").GetInt32());
         Assert.Equal(1, summary.GetProperty("activeSources").GetInt32());
         Assert.Equal(2, summary.GetProperty("totalNewsItems").GetInt32());
         Assert.Equal(1, summary.GetProperty("discoveredLast24Hours").GetInt32());
         Assert.Equal(Now, summary.GetProperty("lastSourceCheckAt").GetDateTimeOffset());
-        Assert.Equal(
-            ["error 6", "error 5", "error 4", "error 3", "error 2"],
-            Strings(summary.GetProperty("recentFailures"), "errorMessage"));
-
-        AssertCounts("newsByProcessingStatus", ProcessingStatus.Published, ProcessingStatus.Discovered);
-        AssertCounts("newsByVerificationStatus", VerificationStatus.Verified, VerificationStatus.Pending);
-        AssertCounts("articlesByStatus", ArticleStatus.Draft);
-        AssertCounts("publicationsByStatus", PublicationStatus.Failed);
-
-        void AssertCounts<T>(string property, params T[] present) where T : struct, Enum =>
-            Assert.Equal(
-                Enum.GetValues<T>().ToDictionary(status => status.ToString(), status => present.Contains(status) ? 1 : 0),
-                summary.GetProperty(property).EnumerateObject().ToDictionary(count => count.Name, count => count.Value.GetInt32()));
     }
 
     [Fact]
@@ -92,7 +59,6 @@ public class PlatformTests(ApiFixture fixture) : ApiTestBase(fixture)
         var summary = await GetAsync("/api/dashboard/summary");
 
         Assert.Null(summary.GetProperty("lastSourceCheckAt").GetString());
-        Assert.Empty(summary.GetProperty("recentFailures").EnumerateArray());
     }
 
     [Fact]

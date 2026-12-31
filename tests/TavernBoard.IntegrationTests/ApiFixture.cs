@@ -62,7 +62,6 @@ public sealed class ApiFixture : WebApplicationFactory<NewsController>, IAsyncLi
 
     public Task ClearAsync() => UseDbAsync(async db =>
     {
-        await db.ProcessingJobs.ExecuteDeleteAsync();
         await db.NewsItems.ExecuteDeleteAsync();
         await db.NewsSources.ExecuteDeleteAsync();
         await db.WatchlistEntries.ExecuteDeleteAsync();

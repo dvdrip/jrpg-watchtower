@@ -1,5 +1,4 @@
 const SPECIAL_LABELS: Record<string, string> = {
-  DLC: 'DLC',
   Rss: 'RSS',
 };
 

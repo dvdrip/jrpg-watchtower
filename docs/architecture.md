@@ -15,8 +15,6 @@ Tavern Board is a modular monolith with a separate background worker.
 
 SQL Server is the source of truth. EF Core configurations enforce key relationships and uniqueness. Duplicate ingestion will use a normalized URL and a SHA-style content hash, with database-level uniqueness where possible.
 
-## Processing boundaries
+## Background jobs
 
-Discovery, classification, research, editorial evaluation, article writing, and publishing are separate application responsibilities. AI services are DTO-based and cannot directly mutate entities.
-
-Automatic publication is never allowed from a non-verified news item.
+The worker reads the news feeds, refreshes the wishlist and looks for released games as separate jobs. The API only reads what they save, apart from the watchlist, the sources and which games are hidden.

@@ -44,8 +44,7 @@ describe('toFormErrors', () => {
 
 describe('formatting', () => {
   it('labels enum values', () => {
-    expect(enumLabel('EditorialEvaluation')).toBe('Editorial evaluation');
-    expect(enumLabel('DLC')).toBe('DLC');
+    expect(enumLabel('SearchProvider')).toBe('Search provider');
     expect(enumLabel('Rss')).toBe('RSS');
   });
 

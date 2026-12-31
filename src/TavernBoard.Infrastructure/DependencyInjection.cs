@@ -1,15 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using TavernBoard.Application.DTOs;
 using TavernBoard.Application.Interfaces;
-using TavernBoard.Application.Services;
-using TavernBoard.Infrastructure.AI;
 using TavernBoard.Infrastructure.Dashboard;
 using TavernBoard.Infrastructure.NewsSources;
 using TavernBoard.Infrastructure.Persistence;
-using TavernBoard.Infrastructure.Publishing;
 using TavernBoard.Infrastructure.Steam;
 
 namespace TavernBoard.Infrastructure;
@@ -32,61 +27,7 @@ public static class DependencyInjection
         services.AddSingleton<IFeedAddressPolicy, PublicAddressPolicy>();
         services.AddScoped<INewsSourceProvider, RssNewsSourceProvider>();
         services.AddScoped<IRssDiscoveryService, RssDiscoveryService>();
-        services.AddOptions<OpenAiOptions>()
-            .Bind(configuration.GetSection(OpenAiOptions.SectionName))
-            .PostConfigure(options =>
-            {
-                options.ApiKey ??= Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-            });
-        services.AddOptions<GeminiOptions>()
-            .Bind(configuration.GetSection(GeminiOptions.SectionName))
-            .PostConfigure(options =>
-            {
-                options.ApiKey ??= Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-            });
-        services.AddOptions<LocalAiOptions>()
-            .Bind(configuration.GetSection(LocalAiOptions.SectionName));
-        services.AddOptions<EditorialThresholdOptions>()
-            .Bind(configuration.GetSection(EditorialThresholdOptions.SectionName))
-            .Validate(options =>
-                    options.MinimumRelevanceScore is >= 0 and <= 100 &&
-                    options.MinimumNewsworthinessScore is >= 0 and <= 100,
-                "Editorial thresholds must be between 0 and 100.");
-        services.AddHttpClient<OpenAiResponsesClient>(client =>
-        {
-            client.BaseAddress = new Uri("https://api.openai.com/v1/");
-            client.Timeout = TimeSpan.FromMinutes(2);
-        });
-        services.AddHttpClient<GeminiClient>(client =>
-        {
-            client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
-            client.Timeout = TimeSpan.FromMinutes(2);
-        });
-        services.AddHttpClient<OllamaClient>((provider, client) =>
-        {
-            client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<LocalAiOptions>>().Value.BaseUrl);
-            // A model on this PC can be slow, and the first call has to load it.
-            client.Timeout = TimeSpan.FromMinutes(10);
-        });
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<GeminiPause>();
-        services.AddSingleton<AiSetup>();
-        services.AddScoped<FreeAiClient>();
-        services.AddScoped<IStructuredAiClient>(provider => provider.GetRequiredService<AiSetup>().IsFree
-            ? provider.GetRequiredService<FreeAiClient>()
-            : provider.GetRequiredService<OpenAiResponsesClient>());
-        services.AddScoped<IStoryClassificationService, AiStoryClassificationService>();
-        services.AddScoped<IStoryResearchService>(provider => provider.GetRequiredService<AiSetup>().IsFree
-            ? new OfficialPostResearchService(provider.GetRequiredService<IStructuredAiClient>())
-            : new OpenAiStoryResearchService(provider.GetRequiredService<OpenAiResponsesClient>()));
-        services.AddScoped<IEditorialEvaluationService, AiEditorialEvaluationService>();
-        services.AddScoped<IArticleWritingService, AiArticleWritingService>();
-        services.AddScoped<ArticleWritingPipeline>();
-        services.AddScoped<INewsProcessingService, NewsProcessingService>();
-        services.AddOptions<SubstackPublishingOptions>()
-            .Bind(configuration.GetSection(SubstackPublishingOptions.SectionName));
-        services.AddScoped<IArticlePublishingService, SubstackPublishingService>();
-        services.AddScoped<IPublishingProcessor, PublishingProcessor>();
         services.AddScoped<IDashboardQueryService, DashboardQueryService>();
         services.AddScoped<IWatchlistService, WatchlistService>();
         services.AddScoped<INewsSourceService, NewsSourceService>();
