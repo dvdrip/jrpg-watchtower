@@ -1,0 +1,6 @@
+<Project>
+  <!-- Microsoft's license doesn't allow passing this package on. SqlClient only uses it to sign in to Azure. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" ExcludeAssets="all" PrivateAssets="none" />
+  </ItemGroup>
+</Project>

@@ -11,6 +11,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /app
 # Restored before the code is copied, so a code change doesn't download the packages again.
 COPY dotnet-tools.json ./
+COPY src/Directory.Build.targets src/
 COPY src/TavernBoard.Core/*.csproj src/TavernBoard.Core/
 COPY src/TavernBoard.Application/*.csproj src/TavernBoard.Application/
 COPY src/TavernBoard.Infrastructure/*.csproj src/TavernBoard.Infrastructure/
