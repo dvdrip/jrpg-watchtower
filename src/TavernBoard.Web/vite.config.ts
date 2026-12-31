@@ -19,6 +19,7 @@ const apiProxy: Record<string, ProxyOptions> = {
 
 export default defineConfig({
   plugins: [react()],
+  build: { license: { fileName: 'licenses.md' } },
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
   test: {

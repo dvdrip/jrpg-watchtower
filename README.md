@@ -4,11 +4,11 @@ Tavern Board is a self-hosted .NET and React app for following RPGs: JRPGs, CRPG
 
 ## Status
 
-The game pages, news feeds, dashboard and Docker setup are built. Automated tests cover the code, and CI starts the Docker setup on every pull request. There is no release yet.
+The game pages, news feeds, dashboard and Docker setup are built. Automated tests cover the code, and CI starts the Docker setup on every pull request. Finished versions are on the [Releases page](https://github.com/dvdrip/tavern-board/releases).
 
 ### Not tested yet
 
-- The release workflow on GitHub
+- Publishing a release from a tag
 - Docker starting the app again after a PC restart
 - A News story from a real release date change on Steam
 
@@ -24,7 +24,8 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 - `src/TavernBoard.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docker/` - SQL script for the app's database login
-- `docs/` - architecture, API contract, roadmap and the review bots' pictures
+- `scripts/` - collects the licenses for a release and tests its packages
+- `docs/` - architecture, API contract, roadmap, release notes and the review bots' pictures
 
 ## Set up
 
@@ -162,3 +163,5 @@ To leave out games you own too, create a free [Steam Web API key](https://steamc
 The code is under the [MIT License](LICENSE). The Alegreya font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/Alegreya-LICENSE.txt).
 
 The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0). The [crew sprites](docs/crew/README.md) are original art under the MIT License. The characters belong to their game publishers.
+
+Each release zip lists the other software inside it in its `licenses` folder. Most of it is MIT. Hangfire is LGPL, and Microsoft's SQL Server library has its own terms, which you accept by using a release.
