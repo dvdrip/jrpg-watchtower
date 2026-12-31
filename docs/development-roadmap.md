@@ -32,7 +32,7 @@ Removed in v0.6.
 
 ## v0.5 - Dashboard
 
-- Build the React/Vite watchlist, news, research, article, and publication views.
+- Build the React/Vite watchlist, news, research, article, and publication views. v0.6 removed the last three.
 
 ## v0.6 - RPG News
 

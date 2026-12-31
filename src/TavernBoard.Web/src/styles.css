@@ -57,8 +57,7 @@ body {
 }
 
 h1,
-h2,
-h3 {
+h2 {
   margin: 0;
   line-height: 1.2;
 }
@@ -74,11 +73,6 @@ h1 {
 
 h2 {
   font-size: 1.25rem;
-}
-
-h3 {
-  margin-top: 1.25rem;
-  font-size: 1rem;
 }
 
 p,
@@ -296,8 +290,7 @@ main section {
   margin-top: 2rem;
 }
 
-.page-header,
-.section-header {
+.page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -793,13 +786,6 @@ dialog form > p {
 .facts dt {
   color: var(--muted);
   font-size: 1rem;
-}
-
-.lede {
-  max-width: 48rem;
-  margin-top: 0.5rem;
-  color: var(--muted);
-  font-size: 1.0625rem;
 }
 
 .prose {

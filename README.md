@@ -54,6 +54,16 @@ Then, if they apply to you:
 - Rename the `ConnectionStrings:JrpgWatchtower` setting to `ConnectionStrings:TavernBoard`.
 - If you keep worker settings in user secrets, add them again with `dotnet user-secrets`.
 
+### Updating to v0.6
+
+v0.6 no longer writes or publishes articles, and its database update permanently deletes any that were saved. Collected news stays.
+
+1. Back up the database if you want to keep the articles.
+2. Stop the API and every worker. In Docker, run `docker compose down`.
+3. Update the code, update the database, then start the app again. In Docker, `docker compose up -d --build` does the last two.
+
+You can also delete the old Substack sign-in, `%LOCALAPPDATA%\TavernBoard\substack-chromium`, and any AI keys you no longer use.
+
 ## Run the API and worker
 
 ```powershell
