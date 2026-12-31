@@ -8,7 +8,7 @@ namespace TavernBoard.Infrastructure.Steam;
 // Turns a release or a new release date on Steam into a news story.
 internal static class ReleaseNews
 {
-    public static NewsItem DateChanged(UpcomingGame game, DateTimeOffset changedAt)
+    public static NewsItem DateChanged(UpcomingGame game, DateTimeOffset now)
     {
         var oldDate = Format(game.PreviousReleaseDate, game.PreviousReleasePrecision);
         var newDate = Format(game.ReleaseDate, game.ReleasePrecision);
@@ -19,22 +19,20 @@ internal static class ReleaseNews
             game,
             title,
             $"The release date on Steam changed. Before, it was {oldDate ?? "not known"}.",
-            changedAt.UtcTicks.ToString(CultureInfo.InvariantCulture),
-            changedAt);
+            now);
     }
 
     public static NewsItem Released(UpcomingGame game, DateTimeOffset now) => Create(
         game,
         game.IsEarlyAccess ? $"{game.Title} is out in Early Access" : $"{game.Title} is out now",
         "The game came out on Steam.",
-        "released",
         now);
 
-    private static NewsItem Create(UpcomingGame game, string title, string description, string key, DateTimeOffset at)
+    private static NewsItem Create(UpcomingGame game, string title, string description, DateTimeOffset now)
     {
         var url = $"https://store.steampowered.com/app/{game.SteamAppId}";
-        // Every change of a game has its own key, so it is saved once.
-        var uniqueUrl = $"{url}#{key}";
+        // A game can have many stories, but every story needs its own address.
+        var uniqueUrl = string.Create(CultureInfo.InvariantCulture, $"{url}#{now.UtcTicks}");
         return new NewsItem
         {
             Title = title,
@@ -42,8 +40,8 @@ internal static class ReleaseNews
             OriginalUrl = url,
             NormalizedUrl = uniqueUrl,
             ContentHash = NewsMetadataNormalizer.ComputeContentHash(title, null, uniqueUrl),
-            PublishedAt = at,
-            DiscoveredAt = at,
+            PublishedAt = now,
+            DiscoveredAt = now,
             SteamAppId = game.SteamAppId
         };
     }
@@ -56,7 +54,8 @@ internal static class ReleaseNews
 
     private static string Preposition(ReleasePrecision precision) => precision == ReleasePrecision.Day ? "on" : "in";
 
-    private static string? Format(DateOnly? date, ReleasePrecision precision) => (date, precision) switch
+    // The date as people read it. Steam can change the stored day of a quarter without showing it.
+    public static string? Format(DateOnly? date, ReleasePrecision precision) => (date, precision) switch
     {
         ({ } day, ReleasePrecision.Day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture),
         ({ } day, ReleasePrecision.Month) => day.ToString("MMMM yyyy", CultureInfo.InvariantCulture),

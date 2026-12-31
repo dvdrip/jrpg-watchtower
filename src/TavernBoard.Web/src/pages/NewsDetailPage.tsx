@@ -44,7 +44,7 @@ function NewsItem({ item }: { item: NewsDetail }) {
       </dl>
 
       <section aria-labelledby="story-title">
-        <h2 id="story-title">Original story</h2>
+        <h2 id="story-title">Details</h2>
         <p className="prose">{item.description?.trim() || <span className="muted">No description.</span>}</p>
         <p>
           <ExternalLink href={item.originalUrl} />

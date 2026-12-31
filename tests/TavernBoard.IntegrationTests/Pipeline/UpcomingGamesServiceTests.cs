@@ -239,6 +239,38 @@ public class UpcomingGamesServiceTests : PipelineTest
     }
 
     [SqlFact]
+    public async Task Refresh_IgnoresAnotherDayInTheSameQuarter()
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_quarter");
+        await RefreshAsync(steam);
+
+        steam.Items[1] = Item(1, "Suikoden", March3 + 86400, "date_quarter");
+
+        Assert.Null(Assert.Single(await RefreshAsync(steam)).ReleaseChangedAt);
+        Assert.Empty(await StoriesAsync());
+    }
+
+    [SqlFact]
+    public async Task Refresh_ReportsNoOldChangeWhenAGameIsShownAgain()
+    {
+        await SeedAsync(new UpcomingGame
+        {
+            SteamAppId = 1,
+            Title = "Suikoden",
+            ReleaseDate = new DateOnly(2027, 3, 3),
+            ReleasePrecision = ReleasePrecision.Day,
+            ReleaseChangedAt = DateTimeOffset.UtcNow.AddDays(-1)
+        });
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_full");
+
+        await RefreshAsync(steam);
+
+        Assert.Empty(await StoriesAsync());
+    }
+
+    [SqlFact]
     public async Task Refresh_ReportsNothingAboutHiddenGames()
     {
         await SeedAsync(new UpcomingGame { SteamAppId = 1, Title = "Astonishia Story", IsHidden = true });
