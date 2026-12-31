@@ -39,21 +39,6 @@ dotnet restore
 dotnet ef database update --project src/TavernBoard.Infrastructure/TavernBoard.Infrastructure.csproj --startup-project src/TavernBoard.Api/TavernBoard.Api.csproj
 ```
 
-### Moving from JRPG Watchtower
-
-The app had this name before v0.6. To keep your data, let running jobs finish, stop the API and worker, then rename the database before you run the new version. Run this in any SQL tool, connected to `master`:
-
-```sql
-ALTER DATABASE JrpgWatchtower SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-ALTER DATABASE JrpgWatchtower MODIFY NAME = TavernBoard;
-ALTER DATABASE TavernBoard SET MULTI_USER;
-```
-
-Then, if they apply to you:
-
-- Rename the `ConnectionStrings:JrpgWatchtower` setting to `ConnectionStrings:TavernBoard`.
-- If you keep worker settings in user secrets, add them again with `dotnet user-secrets`.
-
 ### Updating to v0.6
 
 v0.6 no longer writes or publishes articles, and its database update permanently deletes any that were saved. Collected news stays.
