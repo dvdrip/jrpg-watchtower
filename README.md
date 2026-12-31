@@ -8,7 +8,7 @@ The game pages, news feeds, dashboard and Docker setup are built. Automated test
 
 ### Not tested yet
 
-- The release workflow on GitHub
+- Publishing a release from a tag
 - Docker starting the app again after a PC restart
 - A News story from a real release date change on Steam
 
@@ -24,7 +24,7 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 - `src/TavernBoard.Web` - React dashboard
 - `tests/` - unit and integration tests
 - `docker/` - SQL script for the app's database login
-- `scripts/` - collects the licenses for a release
+- `scripts/` - collects the licenses for a release and tests its packages
 - `docs/` - architecture, API contract, roadmap, release notes and the review bots' pictures
 
 ## Set up

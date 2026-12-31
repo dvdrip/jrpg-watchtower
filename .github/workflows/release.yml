@@ -66,9 +66,31 @@ jobs:
           name: packages
           path: packages
 
+  # The other checks run on Linux, but the packages are for Windows.
+  windows:
+    name: Start the packages on Windows
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: gh run download "$env:GITHUB_RUN_ID" --name packages --dir packages
+      - run: ./scripts/test-packages.ps1 packages
+
   release:
     if: github.ref_type == 'tag'
-    needs: package
+    needs: [package, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

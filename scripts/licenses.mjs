@@ -9,18 +9,18 @@ const out = process.argv[2];
 const nuget = process.env.NUGET_PACKAGES ?? path.join(os.homedir(), '.nuget/packages');
 
 // Packages with their own license file, read and fine to pass on. The hash is of that file, so new terms stop the build.
-const hangfire = { license: 'LGPL-3.0-or-later', file: 'LICENSE.md', hash: '11af7cb3d94c7184' };
+const hangfire = { license: 'LGPL-3.0-or-later', file: 'LICENSE.md', hash: '7bb748e12403ad82' };
 const checked = {
   'Hangfire.AspNetCore': hangfire,
   'Hangfire.Core': hangfire,
   'Hangfire.NetCore': hangfire,
   'Hangfire.SqlServer': hangfire,
-  'Microsoft.Data.SqlClient.SNI.runtime': { license: 'Microsoft Software License Terms', file: 'LICENSE.txt', hash: '93ad83176f749919' },
+  'Microsoft.Data.SqlClient.SNI.runtime': { license: 'Microsoft Software License Terms', file: 'LICENSE.txt', hash: '1ad808a1391ce605' },
 };
 
-// Digits don't count, so a new copyright year isn't a change.
+// Years don't count, so a new copyright year isn't a change.
 function hashLicense(file) {
-  const text = fs.readFileSync(file, 'utf8').replace(/[\d\s]/g, '');
+  const text = fs.readFileSync(file, 'utf8').replace(/\b(19|20)\d\d\b|\s/g, '');
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
