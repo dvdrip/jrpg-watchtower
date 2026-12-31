@@ -16,8 +16,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
-    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageReference Include="System.ServiceModel.Syndication" Version="10.0.16" />
   </ItemGroup>
 

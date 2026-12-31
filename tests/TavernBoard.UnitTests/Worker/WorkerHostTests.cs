@@ -20,8 +20,6 @@ public class WorkerHostTests
         using var scope = host.Services.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IRssDiscoveryService>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<INewsProcessingService>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IPublishingProcessor>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IUpcomingGamesService>());
     }
 
@@ -35,18 +33,20 @@ public class WorkerHostTests
 
         WorkerHost.RegisterRecurringJobs(services);
 
-        Assert.Equal(["news-processing", "released-games", "rss-discovery", "substack-publishing", "upcoming-games"], manager.JobIds.Order());
+        Assert.Equal(["released-games", "rss-discovery", "upcoming-games"], manager.JobIds.Order());
+        Assert.Equal(["news-processing", "substack-publishing"], manager.RemovedIds.Order());
     }
 
     private sealed class RecordingJobManager : IRecurringJobManager
     {
         public List<string> JobIds { get; } = [];
+        public List<string> RemovedIds { get; } = [];
 
         public void AddOrUpdate(string recurringJobId, Job job, string cronExpression, RecurringJobOptions options) =>
             JobIds.Add(recurringJobId);
 
         public void Trigger(string recurringJobId) => throw new NotSupportedException();
 
-        public void RemoveIfExists(string recurringJobId) => throw new NotSupportedException();
+        public void RemoveIfExists(string recurringJobId) => RemovedIds.Add(recurringJobId);
     }
 }

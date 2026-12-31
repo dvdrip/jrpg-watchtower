@@ -1,13 +1,9 @@
 import type {
-  ArticleDetail,
-  ArticleListItem,
   DashboardSummary,
-  Job,
   NewsDetail,
   NewsListItem,
   NewsSource,
   Paged,
-  Publication,
   ReleasedGame,
   UpcomingGame,
   WatchlistEntry,
@@ -23,40 +19,12 @@ export const paged = <T>(items: T[], extra: Partial<Paged<T>> = {}): Paged<T> =>
   ...extra,
 });
 
-export const job: Job = {
-  id: 'job-1',
-  newsItemId: 'news-1',
-  newsItemTitle: 'Suikoden returns',
-  jobType: 'EditorialEvaluation',
-  status: 'Failed',
-  startedAt: minutesAgo(60),
-  completedAt: minutesAgo(59),
-  errorMessage: 'Model timed out',
-};
-
 export const summary: DashboardSummary = {
   activeWatchlistEntries: 4,
   activeSources: 3,
   totalNewsItems: 128,
   discoveredLast24Hours: 7,
-  newsByProcessingStatus: {
-    Discovered: 5,
-    Classified: 0,
-    Researching: 2,
-    ResearchComplete: 0,
-    EditorialEvaluation: 0,
-    ReadyToWrite: 0,
-    ArticleGenerated: 0,
-    Publishing: 0,
-    Published: 41,
-    Failed: 0,
-    Ignored: 80,
-  },
-  newsByVerificationStatus: { Pending: 7, InResearch: 2, Verified: 41, Rejected: 77, Contradictory: 1 },
-  articlesByStatus: { Draft: 1, Approved: 0, Publishing: 0, Published: 41, Rejected: 0 },
-  publicationsByStatus: { Pending: 0, Publishing: 0, Published: 41, Failed: 0 },
   lastSourceCheckAt: minutesAgo(12),
-  recentFailures: [],
 };
 
 export const entry: WatchlistEntry = {
@@ -89,10 +57,6 @@ export const newsItem: NewsListItem = {
   originalUrl: 'https://www.gematsu.com/suikoden',
   publishedAt: minutesAgo(90),
   discoveredAt: minutesAgo(80),
-  category: 'NewGame',
-  relevanceScore: 91,
-  verificationStatus: 'Verified',
-  processingStatus: 'Published',
   sourceNames: ['Gematsu'],
 };
 
@@ -108,23 +72,6 @@ export const newsDetail: NewsDetail = {
       isIndependentConfirmation: false,
     },
   ],
-  research: {
-    summary: 'Konami confirmed the game.',
-    claims: [
-      {
-        statement: 'The game is in development.',
-        isConfirmed: true,
-        supportingSourceUrls: ['https://www.konami.com/news'],
-      },
-      { statement: 'It launches in May.', isConfirmed: false, supportingSourceUrls: ['javascript:alert(1)'] },
-    ],
-    sources: [{ title: 'Konami', url: 'https://www.konami.com/news' }],
-    confidenceScore: 88,
-    verificationStatus: 'Verified',
-    completedAt: minutesAgo(70),
-  },
-  articleId: 'article-1',
-  jobs: [job],
 };
 
 export const releasedGame: ReleasedGame = {
@@ -175,42 +122,4 @@ export const upcomingGame: UpcomingGame = {
   townBuildingQuote: null,
   players: 'Single-player',
   isHidden: false,
-};
-
-export const publication: Publication = {
-  id: 'publication-1',
-  articleId: 'article-1',
-  articleTitle: 'Suikoden is back',
-  platform: 'Substack',
-  status: 'Failed',
-  externalUrl: null,
-  publishedAt: null,
-  lastError: 'Login expired',
-};
-
-export const article: ArticleListItem = {
-  id: 'article-1',
-  newsItemId: 'news-1',
-  title: 'Suikoden is back',
-  subtitle: 'Konami confirms a new entry',
-  status: 'Approved',
-  writingModel: 'gpt-4.1-mini',
-  generatedAt: minutesAgo(50),
-  latestPublication: publication,
-};
-
-export const articleDetail: ArticleDetail = {
-  ...article,
-  bodyMarkdown: '# Suikoden\n\n<img src=x onerror="alert(1)"> [link](javascript:alert(1))',
-  publications: [
-    publication,
-    {
-      ...publication,
-      id: 'publication-2',
-      status: 'Published',
-      externalUrl: 'https://example.substack.com/p/suikoden',
-      publishedAt: minutesAgo(40),
-      lastError: null,
-    },
-  ],
 };

@@ -1,5 +1,4 @@
-# One image for the API and the dashboard, and one for the worker. The worker can't publish to
-# Substack here, because the first sign-in needs a visible browser.
+# One image for the API and the dashboard, and one for the worker.
 
 FROM node:22-slim AS web
 WORKDIR /web
@@ -21,11 +20,10 @@ RUN dotnet tool restore && dotnet restore src/TavernBoard.Api && dotnet restore 
 COPY src/ src/
 
 FROM build AS publish
-# Playwright is only for Substack.
-RUN dotnet publish src/TavernBoard.Api -c Release --no-restore -p:PlaywrightPlatform=none -o /out
+RUN dotnet publish src/TavernBoard.Api -c Release --no-restore -o /out
 
 FROM build AS publish-worker
-RUN dotnet publish src/TavernBoard.Worker -c Release --no-restore -p:PlaywrightPlatform=none -o /out
+RUN dotnet publish src/TavernBoard.Worker -c Release --no-restore -o /out
 
 FROM build AS bundle
 RUN dotnet ef migrations bundle --configuration Release \

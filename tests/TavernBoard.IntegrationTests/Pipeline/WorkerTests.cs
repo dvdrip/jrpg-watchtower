@@ -22,7 +22,7 @@ public class WorkerTests : PipelineTest
             var manager = host.Services.GetRequiredService<IRecurringJobManager>();
             using var connection = storage.GetConnection();
             var jobs = connection.GetRecurringJobs();
-            Assert.Equal(5, jobs.Count);
+            Assert.Equal(3, jobs.Count);
             foreach (var job in jobs)
             {
                 manager.Trigger(job.Id);
@@ -30,7 +30,7 @@ public class WorkerTests : PipelineTest
 
             var monitoring = storage.GetMonitoringApi();
             var deadline = DateTime.UtcNow.AddSeconds(60);
-            while (monitoring.SucceededListCount() < 5 &&
+            while (monitoring.SucceededListCount() < 3 &&
                    monitoring.FailedCount() == 0 &&
                    DateTime.UtcNow < deadline)
             {
@@ -38,7 +38,7 @@ public class WorkerTests : PipelineTest
             }
 
             Assert.Equal(0, monitoring.FailedCount());
-            Assert.Equal(5, monitoring.SucceededListCount());
+            Assert.Equal(3, monitoring.SucceededListCount());
         }
         finally
         {
@@ -51,38 +51,35 @@ public class WorkerTests : PipelineTest
     {
         using var host = BuildHost();
         var storage = host.Services.GetRequiredService<JobStorage>();
-        var processor = new BlockingProcessor();
+        var discovery = new BlockingService();
         await using var services = new ServiceCollection()
-            .AddSingleton<IPublishingProcessor>(processor)
+            .AddSingleton<IRssDiscoveryService>(discovery)
             .BuildServiceProvider();
         var jobs = new RecurringJobs(storage, services, NullLogger<RecurringJobs>.Instance);
 
-        var first = jobs.PublishArticlesAsync(CancellationToken.None);
-        Assert.Equal(1, processor.Runs);
-        await jobs.PublishArticlesAsync(CancellationToken.None);
-        Assert.Equal(1, processor.Runs);
+        var first = jobs.DiscoverNewsAsync(CancellationToken.None);
+        Assert.Equal(1, discovery.Runs);
+        await jobs.DiscoverNewsAsync(CancellationToken.None);
+        Assert.Equal(1, discovery.Runs);
 
-        processor.Release.SetResult();
+        discovery.Release.SetResult(0);
         await first;
-        await jobs.PublishArticlesAsync(CancellationToken.None);
-        Assert.Equal(2, processor.Runs);
+        await jobs.DiscoverNewsAsync(CancellationToken.None);
+        Assert.Equal(2, discovery.Runs);
     }
 
     private IHost BuildHost() => WorkerHost.Build(
     [
         $"--ConnectionStrings:TavernBoard={Database.ConnectionString}",
-        "--Gemini:ApiKey=",
-        "--OpenAI:ApiKey=",
-        "--Substack:NewPostUrl=",
         "--Steam:WishlistId="
     ]);
 
-    private sealed class BlockingProcessor : IPublishingProcessor
+    private sealed class BlockingService : IRssDiscoveryService
     {
         public int Runs { get; private set; }
-        public TaskCompletionSource Release { get; } = new();
+        public TaskCompletionSource<int> Release { get; } = new();
 
-        public Task ProcessPendingAsync(CancellationToken cancellationToken)
+        public Task<int> DiscoverAsync(CancellationToken cancellationToken = default)
         {
             Runs++;
             return Release.Task;

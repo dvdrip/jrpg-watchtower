@@ -32,14 +32,6 @@ public static class WorkerHost
             jobs => jobs.DiscoverNewsAsync(CancellationToken.None),
             "*/30 * * * *");
         manager.AddOrUpdate<RecurringJobs>(
-            "news-processing",
-            jobs => jobs.ProcessNewsAsync(CancellationToken.None),
-            "*/10 * * * *");
-        manager.AddOrUpdate<RecurringJobs>(
-            "substack-publishing",
-            jobs => jobs.PublishArticlesAsync(CancellationToken.None),
-            "*/15 * * * *");
-        manager.AddOrUpdate<RecurringJobs>(
             "upcoming-games",
             jobs => jobs.RefreshUpcomingGamesAsync(CancellationToken.None),
             "5 * * * *");
@@ -47,5 +39,9 @@ public static class WorkerHost
             "released-games",
             jobs => jobs.RefreshReleasedGamesAsync(CancellationToken.None),
             "35 */6 * * *");
+
+        // Hangfire keeps jobs in the database, so these removed ones would keep failing.
+        manager.RemoveIfExists("news-processing");
+        manager.RemoveIfExists("substack-publishing");
     }
 }

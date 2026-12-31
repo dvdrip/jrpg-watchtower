@@ -45,32 +45,32 @@ describe('request', () => {
   });
 
   it('copes with an error that has no problem details', async () => {
-    server.use(http.get('/api/jobs', () => new HttpResponse('oops', { status: 500 })));
-    expect(await failure(request('/jobs'))).toMatchObject({ kind: 'http', status: 500, errors: {} });
+    server.use(http.get('/api/news', () => new HttpResponse('oops', { status: 500 })));
+    expect(await failure(request('/news'))).toMatchObject({ kind: 'http', status: 500, errors: {} });
   });
 
   it('reports a network failure as unreachable', async () => {
-    server.use(http.get('/api/jobs', () => HttpResponse.error()));
-    expect((await failure(request('/jobs'))).kind).toBe('unreachable');
+    server.use(http.get('/api/news', () => HttpResponse.error()));
+    expect((await failure(request('/news'))).kind).toBe('unreachable');
   });
 
   it('reports a proxy error as unreachable, but not a 503 from the API', async () => {
-    server.use(http.get('/api/jobs', () => new HttpResponse(null, { status: 502 })));
-    expect((await failure(request('/jobs'))).kind).toBe('unreachable');
-    server.use(http.get('/api/jobs', () => HttpResponse.json({ title: 'Database down' }, { status: 503 })));
-    expect(await failure(request('/jobs'))).toMatchObject({ kind: 'http', message: 'Database down' });
+    server.use(http.get('/api/news', () => new HttpResponse(null, { status: 502 })));
+    expect((await failure(request('/news'))).kind).toBe('unreachable');
+    server.use(http.get('/api/news', () => HttpResponse.json({ title: 'Database down' }, { status: 503 })));
+    expect(await failure(request('/news'))).toMatchObject({ kind: 'http', message: 'Database down' });
   });
 
   it('reports a 404 as unreachable unless the API sent it', async () => {
-    server.use(http.get('/api/jobs', () => new HttpResponse(null, { status: 404 })));
-    expect((await failure(request('/jobs'))).kind).toBe('unreachable');
-    server.use(http.get('/api/jobs', () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
-    expect(await failure(request('/jobs'))).toMatchObject({ kind: 'http', status: 404 });
+    server.use(http.get('/api/news', () => new HttpResponse(null, { status: 404 })));
+    expect((await failure(request('/news'))).kind).toBe('unreachable');
+    server.use(http.get('/api/news', () => HttpResponse.json({ title: 'Not Found' }, { status: 404 })));
+    expect(await failure(request('/news'))).toMatchObject({ kind: 'http', status: 404 });
   });
 
   it('rejects a successful answer that is not JSON', async () => {
-    server.use(http.get('/api/jobs', () => HttpResponse.html('<html></html>')));
-    expect((await failure(request('/jobs'))).kind).toBe('invalid');
+    server.use(http.get('/api/news', () => HttpResponse.html('<html></html>')));
+    expect((await failure(request('/news'))).kind).toBe('invalid');
   });
 
   it('accepts 204', async () => {
@@ -79,9 +79,9 @@ describe('request', () => {
   });
 
   it('does not turn a cancelled request into an API error', async () => {
-    server.use(http.get('/api/jobs', () => HttpResponse.json([])));
+    server.use(http.get('/api/news', () => HttpResponse.json([])));
     const controller = new AbortController();
     controller.abort();
-    await expect(request('/jobs', { signal: controller.signal })).rejects.not.toBeInstanceOf(ApiError);
+    await expect(request('/news', { signal: controller.signal })).rejects.not.toBeInstanceOf(ApiError);
   });
 });

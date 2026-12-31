@@ -1,71 +1,32 @@
 using System.Linq.Expressions;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using TavernBoard.Application.DTOs;
 using TavernBoard.Application.Interfaces;
 using TavernBoard.Core.Entities;
-using TavernBoard.Core.Enums;
 using TavernBoard.Infrastructure.Persistence;
 
 namespace TavernBoard.Infrastructure.Dashboard;
 
-public sealed class DashboardQueryService(
-    TavernBoardDbContext dbContext,
-    ILogger<DashboardQueryService> logger) : IDashboardQueryService
+public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDashboardQueryService
 {
-    private static readonly Expression<Func<ProcessingJob, JobDto>> JobProjection = job => new JobDto(
-        job.Id,
-        job.NewsItemId,
-        job.NewsItem != null ? job.NewsItem.Title : null,
-        job.JobType,
-        job.Status,
-        job.StartedAt,
-        job.CompletedAt,
-        job.ErrorMessage);
-
-    private static readonly Expression<Func<Publication, PublicationDto>> PublicationProjection = publication => new PublicationDto(
-        publication.Id,
-        publication.ArticleId,
-        publication.Article.Title,
-        publication.Platform,
-        publication.Status,
-        publication.ExternalUrl,
-        publication.PublishedAt,
-        publication.LastError);
-
     private static readonly Expression<Func<NewsItem, NewsListItemDto>> NewsProjection = item => new NewsListItemDto(
         item.Id,
         item.Title,
         item.OriginalUrl,
         item.PublishedAt,
         item.DiscoveredAt,
-        item.Category,
-        item.RelevanceScore,
-        item.VerificationStatus,
-        item.ProcessingStatus,
         item.Sources.Select(source => source.NewsSource.Name).ToList());
 
     public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
         var since = DateTimeOffset.UtcNow.AddHours(-24);
-        var newsByProcessingStatus = await CountByAsync(
-            dbContext.NewsItems.Select(item => item.ProcessingStatus), cancellationToken);
 
         return new DashboardSummaryDto(
             await dbContext.WatchlistEntries.CountAsync(entry => entry.IsActive, cancellationToken),
             await dbContext.NewsSources.CountAsync(source => source.IsActive, cancellationToken),
-            newsByProcessingStatus.Values.Sum(),
+            await dbContext.NewsItems.CountAsync(cancellationToken),
             await dbContext.NewsItems.CountAsync(item => item.DiscoveredAt >= since, cancellationToken),
-            newsByProcessingStatus,
-            await CountByAsync(dbContext.NewsItems.Select(item => item.VerificationStatus), cancellationToken),
-            await CountByAsync(dbContext.Articles.Select(article => article.Status), cancellationToken),
-            await CountByAsync(dbContext.Publications.Select(publication => publication.Status), cancellationToken),
-            await dbContext.NewsSources.MaxAsync(source => source.LastCheckedAt, cancellationToken),
-            await NewestFirst(dbContext.ProcessingJobs.Where(job => job.Status == ProcessingJobStatus.Failed))
-                .Take(5)
-                .Select(JobProjection)
-                .ToListAsync(cancellationToken));
+            await dbContext.NewsSources.MaxAsync(source => source.LastCheckedAt, cancellationToken));
     }
 
     public async Task<PagedResult<NewsListItemDto>> ListNewsAsync(
@@ -73,16 +34,6 @@ public sealed class DashboardQueryService(
         CancellationToken cancellationToken = default)
     {
         var items = dbContext.NewsItems.AsNoTracking();
-        if (query.ProcessingStatus is { } processingStatus)
-        {
-            items = items.Where(item => item.ProcessingStatus == processingStatus);
-        }
-
-        if (query.VerificationStatus is { } verificationStatus)
-        {
-            items = items.Where(item => item.VerificationStatus == verificationStatus);
-        }
-
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
@@ -175,16 +126,6 @@ public sealed class DashboardQueryService(
                 source.IsPrimarySource,
                 source.IsIndependentConfirmation))
             .ToListAsync(cancellationToken);
-        var report = await dbContext.ResearchReports
-            .AsNoTracking()
-            .FirstOrDefaultAsync(research => research.NewsItemId == id, cancellationToken);
-        var articleId = await dbContext.Articles
-            .Where(article => article.NewsItemId == id)
-            .Select(article => (Guid?)article.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        var jobs = await NewestFirst(dbContext.ProcessingJobs.Where(job => job.NewsItemId == id))
-            .Select(JobProjection)
-            .ToListAsync(cancellationToken);
 
         return new NewsDetailDto(
             item.Id,
@@ -192,121 +133,10 @@ public sealed class DashboardQueryService(
             item.OriginalUrl,
             item.PublishedAt,
             item.DiscoveredAt,
-            item.Category,
-            item.RelevanceScore,
-            item.VerificationStatus,
-            item.ProcessingStatus,
             DistinctNames(sources.Select(source => source.Name)),
             item.Description,
-            sources,
-            report is null ? null : ToResearchDto(report),
-            articleId,
-            jobs);
+            sources);
     }
-
-    public Task<PagedResult<ArticleListItemDto>> ListArticlesAsync(
-        ArticleQuery query,
-        CancellationToken cancellationToken = default)
-    {
-        var articles = dbContext.Articles.AsNoTracking();
-        if (query.Status is { } status)
-        {
-            articles = articles.Where(article => article.Status == status);
-        }
-
-        // Publications have no creation date; one stuck in Publishing is older than its replacement.
-        return ToPageAsync(
-            articles.OrderByDescending(article => article.GeneratedAt).ThenBy(article => article.Id),
-            article => new ArticleListItemDto(
-                article.Id,
-                article.NewsItemId,
-                article.Title,
-                article.Subtitle,
-                article.Status,
-                article.WritingModel,
-                article.GeneratedAt,
-                article.Publications.AsQueryable()
-                    .OrderByDescending(publication => publication.PublishedAt)
-                    .ThenByDescending(publication => publication.Status)
-                    .ThenBy(publication => publication.Id)
-                    .Select(PublicationProjection)
-                    .FirstOrDefault()),
-            query,
-            cancellationToken);
-    }
-
-    public async Task<ArticleDetailDto?> GetArticleAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var article = await dbContext.Articles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (article is null)
-        {
-            return null;
-        }
-
-        var publications = await dbContext.Publications
-            .AsNoTracking()
-            .Where(publication => publication.ArticleId == id)
-            .OrderByDescending(publication => publication.PublishedAt)
-            .ThenByDescending(publication => publication.Status)
-            .ThenBy(publication => publication.Id)
-            .Select(PublicationProjection)
-            .ToListAsync(cancellationToken);
-
-        return new ArticleDetailDto(
-            article.Id,
-            article.NewsItemId,
-            article.Title,
-            article.Subtitle,
-            article.Status,
-            article.WritingModel,
-            article.GeneratedAt,
-            publications.FirstOrDefault(),
-            article.BodyMarkdown,
-            publications);
-    }
-
-    public Task<PagedResult<PublicationDto>> ListPublicationsAsync(
-        PublicationQuery query,
-        CancellationToken cancellationToken = default)
-    {
-        var publications = dbContext.Publications.AsNoTracking();
-        if (query.Status is { } status)
-        {
-            publications = publications.Where(publication => publication.Status == status);
-        }
-
-        return ToPageAsync(
-            publications
-                .OrderByDescending(publication => publication.Article.GeneratedAt)
-                .ThenBy(publication => publication.ArticleId)
-                .ThenByDescending(publication => publication.PublishedAt)
-                .ThenByDescending(publication => publication.Status)
-                .ThenBy(publication => publication.Id),
-            PublicationProjection,
-            query,
-            cancellationToken);
-    }
-
-    public Task<PagedResult<JobDto>> ListJobsAsync(JobQuery query, CancellationToken cancellationToken = default)
-    {
-        var jobs = dbContext.ProcessingJobs.AsQueryable();
-        if (query.JobType is { } jobType)
-        {
-            jobs = jobs.Where(job => job.JobType == jobType);
-        }
-
-        if (query.Status is { } status)
-        {
-            jobs = jobs.Where(job => job.Status == status);
-        }
-
-        return ToPageAsync(NewestFirst(jobs), JobProjection, query, cancellationToken);
-    }
-
-    private static IQueryable<ProcessingJob> NewestFirst(IQueryable<ProcessingJob> jobs) =>
-        jobs.AsNoTracking().OrderByDescending(job => job.StartedAt).ThenBy(job => job.Id);
 
     private static async Task<PagedResult<TResult>> ToPageAsync<TSource, TResult>(
         IQueryable<TSource> ordered,
@@ -327,48 +157,6 @@ public sealed class DashboardQueryService(
         return new PagedResult<TResult>(items, query.Page, query.PageSize, totalCount);
     }
 
-    private static async Task<IReadOnlyDictionary<TStatus, int>> CountByAsync<TStatus>(
-        IQueryable<TStatus> statuses,
-        CancellationToken cancellationToken)
-        where TStatus : struct, Enum
-    {
-        var counts = await statuses
-            .GroupBy(status => status)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
-
-        return Enum.GetValues<TStatus>().ToDictionary(status => status, status => counts.GetValueOrDefault(status));
-    }
-
     private static string[] DistinctNames(IEnumerable<string> names) =>
         names.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToArray();
-
-    private NewsResearchDto ToResearchDto(ResearchReport report) => new(
-        report.Summary,
-        ReadJsonList<ResearchClaimDto>(report.ClaimsJson, nameof(report.ClaimsJson), report.Id)
-            .Select(claim => new NewsResearchClaimDto(
-                claim.Text ?? string.Empty,
-                claim.IsConfirmed,
-                (claim.SupportingSourceUrls ?? []).Where(url => url is not null).ToArray()))
-            .ToArray(),
-        ReadJsonList<ResearchSourceDto>(report.SupportingSourcesJson, nameof(report.SupportingSourcesJson), report.Id)
-            .Select(source => new NewsResearchSourceDto(source.Title ?? string.Empty, source.Url ?? string.Empty))
-            .ToArray(),
-        report.ConfidenceScore,
-        report.VerificationStatus,
-        report.ResearchCompletedAt);
-
-    private IEnumerable<T> ReadJsonList<T>(string json, string column, Guid reportId)
-        where T : class
-    {
-        try
-        {
-            return (JsonSerializer.Deserialize<List<T?>>(json) ?? []).OfType<T>();
-        }
-        catch (JsonException exception)
-        {
-            logger.LogWarning(exception, "Research report {ReportId} has malformed {Column}", reportId, column);
-            return [];
-        }
-    }
 }

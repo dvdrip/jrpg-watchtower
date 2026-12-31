@@ -1,8 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using TavernBoard.Application.DTOs;
 using TavernBoard.Core.Entities;
-using TavernBoard.Core.Enums;
 
 namespace TavernBoard.IntegrationTests;
 
@@ -12,8 +10,7 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
 
     private static readonly string[] ListProperties =
     [
-        "id", "title", "originalUrl", "publishedAt", "discoveredAt", "category", "relevanceScore",
-        "verificationStatus", "processingStatus", "sourceNames"
+        "id", "title", "originalUrl", "publishedAt", "discoveredAt", "sourceNames"
     ];
 
     [Fact]
@@ -63,25 +60,18 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Theory]
-    [InlineData("processingStatus=Failed", "Failed one")]
-    [InlineData("processingStatus=failed&verificationStatus=", "Failed one")]
-    [InlineData("verificationStatus=Verified", "100% [real]")]
+    [InlineData("search=", "100% [real]", "Dragon Remake")]
     [InlineData("search=REMAKE", "Dragon Remake")]
     [InlineData("search=%25", "100% [real]")]
     [InlineData("search=%5Breal%5D", "100% [real]")]
-    [InlineData("search=remake&processingStatus=Failed", null)]
-    public async Task List_AppliesFilters(string filter, string? expected)
+    [InlineData("search=nothing")]
+    public async Task List_FiltersByTitle(string filter, params string[] titles)
     {
-        var failed = News("Failed one");
-        failed.ProcessingStatus = ProcessingStatus.Failed;
-        var verified = News("100% [real]");
-        verified.VerificationStatus = VerificationStatus.Verified;
-        await Fixture.SeedAsync(failed, verified, News("Dragon Remake"));
+        await Fixture.SeedAsync(News("100% [real]"), News("Dragon Remake"));
 
         var page = await GetAsync($"{Url}?{filter}");
 
-        string[] titles = expected is null ? [] : [expected];
-        Assert.Equal(titles, Strings(page.GetProperty("items"), "title"));
+        Assert.Equal(titles, Sorted(Strings(page.GetProperty("items"), "title")));
         Assert.Equal(titles.Length, page.GetProperty("totalCount").GetInt32());
     }
 
@@ -126,19 +116,17 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     [Fact]
     public async Task List_PagesAndFiltersWatchlistNews()
     {
-        var failed = News("Ys 2", Now.AddHours(2));
-        failed.ProcessingStatus = ProcessingStatus.Failed;
         await Fixture.SeedAsync(
             new WatchlistEntry { Game = new Game { Title = "Ys" } },
             News("Ys 1", Now.AddHours(1)),
-            failed,
+            News("Ys 2", Now.AddHours(2)),
             News("Ys 3", Now.AddHours(3)),
             News("Other", Now.AddHours(4)));
 
         var first = await GetAsync($"{Url}?watchlistOnly=true&pageSize=2");
         var second = await GetAsync($"{Url}?watchlistOnly=true&pageSize=2&page=2");
         var beyond = await GetAsync($"{Url}?watchlistOnly=true&pageSize=100&page={int.MaxValue}");
-        var filtered = await GetAsync($"{Url}?watchlistOnly=true&search=2&processingStatus=Failed");
+        var filtered = await GetAsync($"{Url}?watchlistOnly=true&search=2");
 
         Assert.Equal(["Ys 3", "Ys 2"], Strings(first.GetProperty("items"), "title"));
         Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
@@ -165,10 +153,6 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     [InlineData("page=abc")]
     [InlineData("pageSize=0")]
     [InlineData("pageSize=101")]
-    [InlineData("processingStatus=1")]
-    [InlineData("processingStatus=Nope")]
-    [InlineData("processingStatus=Failed,Ignored")]
-    [InlineData("verificationStatus=99")]
     public async Task List_RejectsInvalidQueries(string query) =>
         await AssertInvalidAsync(await Client.GetAsync($"{Url}?{query}"));
 
@@ -220,88 +204,21 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     {
         var item = News("Story");
         item.Description = "Text";
-        item.Category = NewsCategory.DLC;
         item.Sources =
         [
             new() { NewsSource = Source("Atlus"), SourceUrl = "https://b.example", SourceTitle = "Post", IsPrimarySource = true }
         ];
-        var article = new Article { NewsItem = item, Title = "Article", BodyMarkdown = "Body", WritingModel = "model" };
-        var report = new ResearchReport
-        {
-            NewsItem = item,
-            Summary = "Summary",
-            ClaimsJson = JsonSerializer.Serialize<IReadOnlyCollection<ResearchClaimDto>>(
-                [new("It is real", true, ["https://b.example"])]),
-            SupportingSourcesJson = JsonSerializer.Serialize<IReadOnlyCollection<ResearchSourceDto>>(
-                [new("https://b.example", "Post", Now)]),
-            ConfidenceScore = 90,
-            VerificationStatus = VerificationStatus.Verified,
-            ResearchCompletedAt = Now
-        };
-        await Fixture.SeedAsync(
-            article,
-            report,
-            new ProcessingJob { NewsItem = item, JobType = ProcessingJobType.Classification, StartedAt = Now },
-            new ProcessingJob { NewsItem = item, JobType = ProcessingJobType.Publication, StartedAt = Now.AddHours(1) },
-            new ProcessingJob { JobType = ProcessingJobType.Discovery, StartedAt = Now });
-
-        var detail = await GetAsync($"{Url}/{item.Id}");
-
-        Assert.Equal(
-            Sorted([.. ListProperties, "description", "sources", "research", "articleId", "jobs"]),
-            PropertyNames(detail));
-        Assert.Equal("Text", detail.GetProperty("description").GetString());
-        Assert.Equal("DLC", detail.GetProperty("category").GetString());
-        Assert.Equal(article.Id, detail.GetProperty("articleId").GetGuid());
-        Assert.Equal(["Publication", "Classification"], Strings(detail.GetProperty("jobs"), "jobType"));
-        AssertJson(
-            """[{"name":"Atlus","url":"https://b.example","title":"Post","isPrimarySource":true,"isIndependentConfirmation":false}]""",
-            detail.GetProperty("sources"));
-        AssertJson(
-            """
-            {"summary":"Summary","claims":[{"statement":"It is real","isConfirmed":true,"supportingSourceUrls":["https://b.example"]}],
-             "sources":[{"title":"Post","url":"https://b.example"}],"confidenceScore":90,"verificationStatus":"Verified",
-             "completedAt":"2026-12-01T12:00:00+00:00"}
-            """,
-            detail.GetProperty("research"));
-    }
-
-    [Fact]
-    public async Task Get_ReturnsNullsWithoutResearchOrArticle()
-    {
-        var item = News("Story");
         await Fixture.SeedAsync(item);
 
         var detail = await GetAsync($"{Url}/{item.Id}");
 
-        Assert.Equal(JsonValueKind.Null, detail.GetProperty("research").ValueKind);
-        Assert.Equal(JsonValueKind.Null, detail.GetProperty("articleId").ValueKind);
-        Assert.Empty(detail.GetProperty("jobs").EnumerateArray());
-    }
-
-    [Theory]
-    [InlineData("not json")]
-    [InlineData("")]
-    [InlineData("null")]
-    [InlineData("[null]")]
-    [InlineData("""{"Text":"object"}""")]
-    [InlineData("""[{"Text":5,"Url":5}]""")]
-    public async Task Get_ReturnsEmptyListsForUnusableResearchJson(string json)
-    {
-        var item = News("Story");
-        await Fixture.SeedAsync(new ResearchReport
-        {
-            NewsItem = item,
-            Summary = "Summary",
-            ClaimsJson = json,
-            SupportingSourcesJson = json
-        });
-
-        var research = (await GetAsync($"{Url}/{item.Id}")).GetProperty("research");
-
-        Assert.Equal("Summary", research.GetProperty("summary").GetString());
-        Assert.Empty(research.GetProperty("claims").EnumerateArray());
-        Assert.Empty(research.GetProperty("sources").EnumerateArray());
+        Assert.Equal(
+            Sorted([.. ListProperties, "description", "sources"]),
+            PropertyNames(detail));
+        Assert.Equal("Text", detail.GetProperty("description").GetString());
+        AssertJson(
+            """[{"name":"Atlus","url":"https://b.example","title":"Post","isPrimarySource":true,"isIndependentConfirmation":false}]""",
+            detail.GetProperty("sources"));
     }
 
     [Fact]

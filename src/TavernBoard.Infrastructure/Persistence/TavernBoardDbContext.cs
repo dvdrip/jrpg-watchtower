@@ -13,11 +13,7 @@ public class TavernBoardDbContext(DbContextOptions<TavernBoardDbContext> options
     public DbSet<NewsSource> NewsSources => Set<NewsSource>();
     public DbSet<NewsItem> NewsItems => Set<NewsItem>();
     public DbSet<NewsItemSource> NewsItemSources => Set<NewsItemSource>();
-    public DbSet<ResearchReport> ResearchReports => Set<ResearchReport>();
-    public DbSet<Article> Articles => Set<Article>();
-    public DbSet<Publication> Publications => Set<Publication>();
     public DbSet<UpcomingGame> UpcomingGames => Set<UpcomingGame>();
-    public DbSet<ProcessingJob> ProcessingJobs => Set<ProcessingJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

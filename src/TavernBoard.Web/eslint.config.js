@@ -27,7 +27,7 @@ export default defineConfig([
         'error',
         {
           selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'News and article text is untrusted; render it as text.',
+          message: 'News text is untrusted; render it as text.',
         },
       ],
     },

@@ -11,9 +11,6 @@ const NAV = [
   { to: '/watchlist', label: 'Watchlist' },
   { to: '/sources', label: 'Sources' },
   { to: '/news', label: 'News' },
-  { to: '/articles', label: 'Articles' },
-  { to: '/publications', label: 'Publications' },
-  { to: '/jobs', label: 'Jobs' },
 ];
 
 export function Layout() {

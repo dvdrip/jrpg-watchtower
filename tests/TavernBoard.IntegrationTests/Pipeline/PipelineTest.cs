@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TavernBoard.Core.Entities;
-using TavernBoard.Core.Enums;
 using TavernBoard.Infrastructure;
 using TavernBoard.Infrastructure.Persistence;
 
@@ -44,9 +43,7 @@ public abstract class PipelineTest : IAsyncLifetime
         return await query(context);
     }
 
-    protected static NewsItem NewsItem(
-        ProcessingStatus status,
-        VerificationStatus verification = VerificationStatus.Pending)
+    protected static NewsItem NewsItem()
     {
         var id = Guid.NewGuid();
         return new NewsItem
@@ -55,10 +52,7 @@ public abstract class PipelineTest : IAsyncLifetime
             Title = $"Story {id}",
             OriginalUrl = $"https://publisher.test/{id}",
             NormalizedUrl = $"https://publisher.test/{id}",
-            ContentHash = id.ToString("N"),
-            RelevanceScore = 90,
-            ProcessingStatus = status,
-            VerificationStatus = verification
+            ContentHash = id.ToString("N")
         };
     }
 }

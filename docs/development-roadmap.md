@@ -17,22 +17,27 @@
 
 ## v0.3 - AI Pipeline
 
+Removed in v0.6.
+
 - Implement classification, research, verification, editorial evaluation, and writing interfaces.
 - Add structured response validation and verification guards.
 - Add and configure live OpenAI and web-search adapters.
 
 ## v0.4 - Publishing
 
+Removed in v0.6.
+
 - Implement Substack browser automation.
 - Track publication outcomes and retry safely.
 
 ## v0.5 - Dashboard
 
-- Build the React/Vite watchlist, news, research, article, and publication views.
+- Build the React/Vite watchlist, news, research, article, and publication views. v0.6 removed the last three.
 
 ## v0.6 - RPG News
 
 - Rename the project to Tavern Board and cover all RPGs.
 - Read more news sources, including official Steam news.
 - Add a "My games" filter that shows only news about watchlist games.
-- Write articles with free AI: Gemini first, then a local model.
+- Show which wishlisted games are coming and when, and suggest released ones.
+- Remove article writing and publishing.

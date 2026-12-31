@@ -17,8 +17,6 @@ public static class SourceUrl
         "mc_eid"
     };
 
-    private static readonly string[] EscapedPathCharacters = ["%2e", "%2f", "%5c"];
-
     public static string Normalize(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
@@ -55,46 +53,5 @@ public static class SourceUrl
         var query = string.Join("&", queryPairs);
         var port = uri.IsDefaultPort ? string.Empty : $":{uri.Port.ToString(CultureInfo.InvariantCulture)}";
         return $"{uri.Scheme}://{host}{port}{path}{(query.Length > 0 ? $"?{query}" : "")}";
-    }
-
-    public static bool IsWithinSite(string url, string websiteUrl)
-    {
-        if (!TryNormalize(url, out var normalizedUrl) || !TryNormalize(websiteUrl, out var normalizedSite))
-        {
-            return false;
-        }
-
-        var page = new Uri(normalizedUrl);
-        var site = new Uri(normalizedSite);
-        if (page.IdnHost != site.IdnHost)
-        {
-            return false;
-        }
-
-        var sitePath = Uri.UnescapeDataString(site.AbsolutePath).TrimEnd('/');
-        if (sitePath.Length == 0)
-        {
-            return true;
-        }
-
-        // Some servers decode the path again after matching it.
-        var pagePath = Uri.UnescapeDataString(page.AbsolutePath).Replace('\\', '/');
-        return !pagePath.Split('/').Contains("..") &&
-               !EscapedPathCharacters.Any(escaped => pagePath.Contains(escaped, StringComparison.OrdinalIgnoreCase)) &&
-               (pagePath + "/").StartsWith(sitePath + "/", StringComparison.Ordinal);
-    }
-
-    public static bool TryNormalize(string? url, out string normalizedUrl)
-    {
-        try
-        {
-            normalizedUrl = Normalize(url ?? string.Empty);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            normalizedUrl = string.Empty;
-            return false;
-        }
     }
 }

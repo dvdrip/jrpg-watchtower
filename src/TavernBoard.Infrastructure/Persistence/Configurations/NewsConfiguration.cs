@@ -30,9 +30,6 @@ public class NewsItemConfiguration : IEntityTypeConfiguration<NewsItem>
         builder.Property(x => x.ContentHash).HasMaxLength(64).IsRequired();
         builder.HasIndex(x => x.NormalizedUrl).IsUnique();
         builder.HasIndex(x => x.ContentHash);
-        builder.HasIndex(x => x.ProcessingStatus);
-        builder.HasIndex(x => x.VerificationStatus);
-        builder.HasOne(x => x.DuplicateOf).WithMany().HasForeignKey(x => x.DuplicateOfNewsItemId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
