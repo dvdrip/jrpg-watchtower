@@ -83,7 +83,7 @@ Release builds include the dashboard in the API's `wwwroot` folder, so the API s
 
 You need Docker with Compose, such as Docker Desktop. This is optional: everything above works without it.
 
-Copy `.env.example` to `.env` and set both passwords. Then use Docker for the database only, or for the dashboard too.
+Copy `.env.example` to `.env` and set both passwords. Then use Docker for the database only, or for everything.
 
 **Database only**, while you work on the code:
 
@@ -111,7 +111,7 @@ Start the API and the worker in other terminals, with that login:
 $env:ConnectionStrings__TavernBoard = "Server=localhost,1433;Database=TavernBoard;User Id=tavern_app;Password=<APP_PASSWORD>;TrustServerCertificate=True"
 ```
 
-**Database, API and dashboard**:
+**Everything**:
 
 ```powershell
 docker compose up -d --build
@@ -119,7 +119,9 @@ docker compose up -d --build
 
 Open http://localhost:8080. This also creates the database and the `tavern_app` login, and applies new migrations.
 
-The worker still runs on Windows, because the first Substack sign-in needs a visible browser. Give it the `tavern_app` connection string above.
+The worker runs too and checks for news and games. For the game pages, set `STEAM_WISHLIST_ID` in `.env`. It can't write articles or publish to Substack. For those, stop it with `docker compose stop worker` and run the worker on Windows with the `tavern_app` connection string above. Stop it again after each `docker compose up`, because the two workers would share the same jobs.
+
+The app starts again whenever Docker does. To stop it until you start it yourself, run `docker compose stop`.
 
 The database starts empty and doesn't include your LocalDB data. It is kept in a Docker volume: `docker compose down` keeps it, and `docker compose down -v` deletes it. The ports only answer on this PC. If something already uses 1433 or 8080, change the first port number in `compose.yaml`.
 
