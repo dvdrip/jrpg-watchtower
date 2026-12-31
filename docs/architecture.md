@@ -13,7 +13,7 @@ Tavern Board is a modular monolith with a separate background worker.
 
 ## Persistence
 
-SQL Server is the source of truth. EF Core configurations enforce key relationships and uniqueness. Duplicate ingestion will use a normalized URL and a SHA-style content hash, with database-level uniqueness where possible.
+SQL Server is the source of truth. EF Core configurations enforce key relationships and uniqueness. The worker skips stories it already has, by normalized URL or by a SHA-256 hash of the content, and the database allows each normalized URL only once.
 
 ## Background jobs
 

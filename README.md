@@ -31,7 +31,7 @@ First clone this repository or download it as a ZIP. To only use the app, [Docke
 
 You need the .NET 10 SDK, SQL Server or LocalDB, and Node 22.22.2 or later for the dashboard.
 
-Set `ConnectionStrings:TavernBoard` if you don't use the default LocalDB. Then create the database before the first run, and again after pulling new migrations:
+Set `ConnectionStrings:TavernBoard` if you don't use the default LocalDB. Then create the database. The same commands update it later:
 
 ```powershell
 dotnet tool restore
@@ -39,15 +39,11 @@ dotnet restore
 dotnet ef database update --project src/TavernBoard.Infrastructure/TavernBoard.Infrastructure.csproj --startup-project src/TavernBoard.Api/TavernBoard.Api.csproj
 ```
 
-### Updating to v0.6
+### Updating
 
-v0.6 no longer writes or publishes articles, and its database update permanently deletes any that were saved. Collected news stays.
-
-1. Back up the database if you want to keep the articles.
+1. Back up the database. An update can delete data that the app no longer uses.
 2. Stop the API and every worker. In Docker, run `docker compose down`.
 3. Update the code, update the database, then start the app again. In Docker, `docker compose up -d --build` does the last two.
-
-You can also delete the old Substack sign-in, `%LOCALAPPDATA%\TavernBoard\substack-chromium`, and any AI keys you no longer use.
 
 ## Run the API and worker
 
@@ -142,9 +138,9 @@ For the dashboard, run `npm run lint`, `npm test` and `npm run build` in `src/Ta
 The worker runs RSS discovery every 30 minutes through Hangfire. Add news sources on the dashboard's Sources page:
 
 - **Type:** RSS, which also covers Atom feeds
-- **Feed URL:** the address of the feed
+- **Feed address:** the link to the feed
 - **Reliability:** Official only for feeds the publisher controls
-- **Website URL:** the site's address
+- **Website address:** the site itself
 
 The worker removes tracking parameters from story links and skips stories it already has, by link or by a SHA-256 hash of the content. It retries temporary feed failures and logs feeds it can't reach.
 
