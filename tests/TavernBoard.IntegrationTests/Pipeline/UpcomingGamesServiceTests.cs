@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TavernBoard.Application.DTOs;
 using TavernBoard.Application.Interfaces;
@@ -14,6 +15,7 @@ public class UpcomingGamesServiceTests : PipelineTest
 {
     // March 4, 2027 05:00 UTC, which is still March 3 on Steam.
     private const long March3 = 1804136400;
+    private const long June1 = March3 + (90 * 86400);
 
     [SqlFact]
     public async Task Refresh_SavesOnlyUnreleasedRpgs()
@@ -178,6 +180,112 @@ public class UpcomingGamesServiceTests : PipelineTest
         Assert.Equal(0, steam.Requests);
     }
 
+    [SqlTheory]
+    [InlineData(null, "text_tba", March3, "date_full", "Suikoden is coming on March 3, 2027", "not known")]
+    [InlineData(null, "text_tba", March3, "date_month", "Suikoden is coming in March 2027", "not known")]
+    [InlineData(March3, "date_year", March3, "date_quarter", "Suikoden is coming in Q1 2027", "2027")]
+    [InlineData(March3, "date_quarter", June1, "date_full", "Suikoden moved from Q1 2027 to June 1, 2027", "Q1 2027")]
+    [InlineData(June1, "date_full", March3, "date_full", "Suikoden moved from June 1, 2027 to March 3, 2027", "June 1, 2027")]
+    [InlineData(March3, "date_full", March3, "date_year", "Suikoden moved from March 3, 2027 to 2027", "March 3, 2027")]
+    [InlineData(March3, "date_full", null, "text_tba", "Suikoden no longer has a release date", "March 3, 2027")]
+    public async Task Refresh_ReportsANewDateOnce(
+        long? oldDate, string oldDisplay, long? newDate, string newDisplay, string title, string before)
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", oldDate, oldDisplay);
+        await RefreshAsync(steam);
+        Assert.Empty(await StoriesAsync());
+
+        steam.Items[1] = Item(1, "Suikoden", newDate, newDisplay);
+        await RefreshAsync(steam);
+        await RefreshAsync(steam);
+
+        var story = Assert.Single(await StoriesAsync());
+        Assert.Equal(title, story.Title);
+        Assert.Equal($"The release date on Steam changed. Before, it was {before}.", story.Description);
+        Assert.Equal("https://store.steampowered.com/app/1", story.OriginalUrl);
+        Assert.Equal(1, story.SteamAppId);
+    }
+
+    [SqlFact]
+    public async Task Refresh_ReportsEveryMoveEvenBackToAnOldDate()
+    {
+        var steam = new FakeSteam();
+        foreach (var date in new[] { March3, June1, March3, June1 })
+        {
+            steam.Items[1] = Item(1, "Suikoden", date, "date_full");
+            await RefreshAsync(steam);
+        }
+
+        Assert.Equal(3, (await StoriesAsync()).Count);
+    }
+
+    [SqlTheory]
+    [InlineData(false, "Suikoden is out now")]
+    [InlineData(true, "Suikoden is out in Early Access")]
+    public async Task Refresh_ReportsAReleaseOnce(bool isEarlyAccess, string title)
+    {
+        var today = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_full");
+        steam.Items[2] = Item(2, "Wishlisted after its release", today, null, comingSoon: false);
+        await RefreshAsync(steam);
+
+        steam.Items[1] = Item(1, "Suikoden", today, null, comingSoon: false, isEarlyAccess: isEarlyAccess);
+        await RefreshAsync(steam);
+        await RefreshAsync(steam);
+
+        Assert.Equal(title, Assert.Single(await StoriesAsync()).Title);
+    }
+
+    [SqlFact]
+    public async Task Refresh_IgnoresAnotherDayInTheSameQuarter()
+    {
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_quarter");
+        await RefreshAsync(steam);
+
+        steam.Items[1] = Item(1, "Suikoden", March3 + 86400, "date_quarter");
+
+        Assert.Null(Assert.Single(await RefreshAsync(steam)).ReleaseChangedAt);
+        Assert.Empty(await StoriesAsync());
+    }
+
+    [SqlFact]
+    public async Task Refresh_ReportsNoOldChangeWhenAGameIsShownAgain()
+    {
+        await SeedAsync(new UpcomingGame
+        {
+            SteamAppId = 1,
+            Title = "Suikoden",
+            ReleaseDate = new DateOnly(2027, 3, 3),
+            ReleasePrecision = ReleasePrecision.Day,
+            ReleaseChangedAt = DateTimeOffset.UtcNow.AddDays(-1)
+        });
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Suikoden", March3, "date_full");
+
+        await RefreshAsync(steam);
+
+        Assert.Empty(await StoriesAsync());
+    }
+
+    [SqlFact]
+    public async Task Refresh_ReportsNothingAboutHiddenGames()
+    {
+        await SeedAsync(new UpcomingGame { SteamAppId = 1, Title = "Astonishia Story", IsHidden = true });
+        var steam = new FakeSteam();
+        steam.Items[1] = Item(1, "Astonishia Story", March3, "date_full");
+        await RefreshAsync(steam);
+
+        steam.Items[1] = Item(1, "Astonishia Story", DateTimeOffset.UtcNow.ToUnixTimeSeconds(), null, comingSoon: false);
+        await RefreshAsync(steam);
+
+        Assert.Empty(await StoriesAsync());
+    }
+
+    private Task<List<NewsItem>> StoriesAsync() => QueryAsync(context => context.NewsItems.ToListAsync());
+
     private async Task<IReadOnlyList<UpcomingGameDto>> RefreshAsync(FakeSteam steam, string wishlistId = "76561190000000000")
     {
         IReadOnlyList<UpcomingGameDto> games = [];
@@ -192,14 +300,14 @@ public class UpcomingGamesServiceTests : PipelineTest
         return games;
     }
 
-    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1, int type = 0, int[]? players = null, string? art = "abc/header.jpg") => new
+    private static object Item(int id, string name, long? date, string? display, bool comingSoon = true, int tag = 1, int type = 0, int[]? players = null, string? art = "abc/header.jpg", bool isEarlyAccess = false) => new
     {
         appid = id,
         success = 1,
         type,
         name,
         basic_info = new { short_description = "An adventure." },
-        release = new { steam_release_date = date, is_coming_soon = comingSoon, coming_soon_display = display },
+        release = new { steam_release_date = date, is_coming_soon = comingSoon, coming_soon_display = display, is_early_access = isEarlyAccess },
         tags = new[] { new { tagid = tag, weight = 10 }, new { tagid = 2, weight = 5 } },
         categories = new { supported_player_categoryids = players ?? [2, 38] },
         assets = new { asset_url_format = "steam/apps/" + id + "/${FILENAME}?t=5", header = art },

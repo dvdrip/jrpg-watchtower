@@ -84,7 +84,8 @@ internal static class SteamGame
     {
         var (date, precision) = ReadRelease(item.Release!);
         var isNew = game.Title.Length == 0;
-        if (!isNew && !game.IsReleased && item.Release!.IsComingSoon && (game.ReleaseDate != date || game.ReleasePrecision != precision))
+        if (!isNew && !game.IsReleased && item.Release!.IsComingSoon &&
+            ReleaseNews.Format(game.ReleaseDate, game.ReleasePrecision) != ReleaseNews.Format(date, precision))
         {
             game.PreviousReleaseDate = game.ReleaseDate;
             game.PreviousReleasePrecision = game.ReleasePrecision;

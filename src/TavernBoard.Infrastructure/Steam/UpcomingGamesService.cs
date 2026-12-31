@@ -108,7 +108,9 @@ public sealed class UpcomingGamesService(
                 dbContext.UpcomingGames.Add(game);
             }
 
+            var wasWaiting = game.Title.Length > 0 && !game.IsReleased;
             SteamGame.Update(game, item, tags, now);
+            AddStory(game, wasWaiting, now);
             // A wishlisted game no longer needs a reason to be listed.
             game.Match = null;
         }
@@ -120,5 +122,20 @@ public sealed class UpcomingGamesService(
             .Select(game => game.Id));
         await dbContext.SaveChangesAsync(cancellationToken);
         await dbContext.UpcomingGames.DeleteVisibleAsync(removed, cancellationToken);
+    }
+
+    // The story is saved together with the game, so a failed run can't lose or repeat it.
+    private void AddStory(UpcomingGame game, bool wasWaiting, DateTimeOffset now)
+    {
+        var story = game switch
+        {
+            { IsHidden: true } => null,
+            { IsReleased: true } => wasWaiting ? ReleaseNews.Released(game, now) : null,
+            _ => game.ReleaseChangedAt == now ? ReleaseNews.DateChanged(game, now) : null
+        };
+        if (story is not null)
+        {
+            dbContext.NewsItems.Add(story);
+        }
     }
 }

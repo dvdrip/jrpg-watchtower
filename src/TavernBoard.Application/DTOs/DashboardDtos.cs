@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using TavernBoard.Application.Services;
 
 namespace TavernBoard.Application.DTOs;
@@ -16,7 +17,8 @@ public sealed record NewsListItemDto(
     string OriginalUrl,
     DateTimeOffset? PublishedAt,
     DateTimeOffset DiscoveredAt,
-    IReadOnlyList<string> SourceNames);
+    IReadOnlyList<string> SourceNames,
+    [property: JsonIgnore] int? SteamAppId);
 
 public sealed record NewsDetailDto(
     Guid Id,
