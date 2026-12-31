@@ -11,6 +11,7 @@ The game pages, news feeds, AI verification and writing, Substack publishing, th
 - Real OpenAI and Gemini requests
 - Publishing to a live Substack account
 - The release workflow on GitHub
+- Docker starting the app again after a PC restart
 
 **Nobody approves an article before it goes out.** Once `Substack:NewPostUrl` is set and the worker is signed in, verified articles are published automatically, including drafts. A post may also be emailed to your subscribers. Leave that setting empty until you are ready. Articles already waiting are published too, so check them before you set it.
 
@@ -30,7 +31,7 @@ Report security problems through [GitHub's private form](https://github.com/dvdr
 
 ## Set up
 
-To only use the app, [Docker](#run-in-docker) is the shortest way. To work on the code, follow this section.
+First clone this repository or download it as a ZIP. To only use the app, [Docker](#run-in-docker) is the shortest way. To work on the code, follow this section.
 
 You need the .NET 10 SDK, SQL Server or LocalDB, and Node 22.22.2 or later for the dashboard.
 
@@ -122,7 +123,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. This also creates the database and the `tavern_app` login, and applies new migrations.
 
-The worker runs too and checks for news and games. For the game pages, set `STEAM_WISHLIST_ID` in `.env`. It is the only worker setting Docker passes on, so this worker can't use a Steam key, write articles or publish to Substack. For those, stop it with `docker compose stop worker` and run the worker on Windows with the `tavern_app` connection string above. Stop it again after each `docker compose up`, because the two workers would share the same jobs.
+The worker runs too and checks for news and games. For the game pages, set `STEAM_WISHLIST_ID` in `.env`. It is the only worker setting Docker passes on, so this worker can't use a Steam key, write articles or publish to Substack. For those, stop it with `docker compose stop worker` and run the worker on Windows with the `tavern_app` connection string above. That worker doesn't read `.env`, so set `Steam__WishlistId` for it too, or the game pages stop updating. Stop it again after each `docker compose up`, because the two workers would share the same jobs.
 
 The app starts again whenever Docker does. To stop it until you start it yourself, run `docker compose stop`.
 
@@ -200,14 +201,14 @@ Configure `Editorial:MinimumRelevanceScore` and `Editorial:MinimumNewsworthiness
 
 ## Substack publishing
 
-The worker checks for approved or draft verified articles every 15 minutes. Set `Substack:NewPostUrl` to the address of Substack's post editor. Keep `Substack:Headless` at `false`, the default, for the first run, so you can sign in in the browser window. The sign-in is kept in `%LOCALAPPDATA%\TavernBoard` unless you change it.
+The worker checks for approved or draft verified articles every 15 minutes. Set `Substack:NewPostUrl` to the address of Substack's post editor. Keep `Substack:Headless` at `false`, the default, for the first run, so you can sign in in the browser window. It opens when an article is ready and closes after 60 seconds, and each timeout uses up one of the article's three attempts. Set `Substack:TimeoutSeconds` higher for that first run. The sign-in is kept in `%LOCALAPPDATA%\TavernBoard` unless you change it.
 
 The worker uses Playwright's Chromium. When running from source, build first, then run `playwright.ps1 install chromium` from `src/TavernBoard.Worker/bin/Debug/net10.0`.
 
 Publishing is blocked for non-verified articles, and articles stay queued while `Substack:NewPostUrl` is empty. An article only counts as published when a public post address (`/p/<slug>`) is found.
 
 - A failure before the final publish click is retried, up to three attempts.
-- An interrupted attempt, an unexpected error, or any failure after the final click is never retried. The article gets status `Failed` and the reason is in `Publications.LastError`.
+- An interrupted attempt, or any failure after the final click, is never retried. The article gets status `Failed` and the reason is in `Publications.LastError`.
 
 To retry a `Failed` article, check on Substack that the post does not exist, then set `Articles.Status` back to `1` (`Approved`). If the post is there, set it to `3` (`Published`).
 
@@ -215,4 +216,4 @@ To retry a `Failed` article, check on Substack that the post does not exist, the
 
 The code is under the [MIT License](LICENSE). The Alegreya font has its own, the [SIL Open Font License](src/TavernBoard.Web/public/fonts/Alegreya-LICENSE.txt).
 
-The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0).
+The forest art is from [SunnyLand Forest](https://opengameart.org/content/sunnyland-forest) by ansimuz, public domain (CC0). The [crew sprites](docs/crew/README.md) are original art under the MIT License. The characters belong to their game publishers.
