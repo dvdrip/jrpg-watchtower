@@ -1,5 +1,5 @@
-# The API and the dashboard in one image. The worker is not included: its first Substack
-# sign-in needs a visible browser.
+# One image for the API and the dashboard, and one for the worker. The worker can't publish to
+# Substack here, because the first sign-in needs a visible browser.
 
 FROM node:22-slim AS web
 WORKDIR /web
@@ -16,12 +16,16 @@ COPY src/TavernBoard.Core/*.csproj src/TavernBoard.Core/
 COPY src/TavernBoard.Application/*.csproj src/TavernBoard.Application/
 COPY src/TavernBoard.Infrastructure/*.csproj src/TavernBoard.Infrastructure/
 COPY src/TavernBoard.Api/*.csproj src/TavernBoard.Api/
-RUN dotnet tool restore && dotnet restore src/TavernBoard.Api
+COPY src/TavernBoard.Worker/*.csproj src/TavernBoard.Worker/
+RUN dotnet tool restore && dotnet restore src/TavernBoard.Api && dotnet restore src/TavernBoard.Worker
 COPY src/ src/
 
 FROM build AS publish
-# Only the worker uses Playwright.
+# Playwright is only for Substack.
 RUN dotnet publish src/TavernBoard.Api -c Release --no-restore -p:PlaywrightPlatform=none -o /out
+
+FROM build AS publish-worker
+RUN dotnet publish src/TavernBoard.Worker -c Release --no-restore -p:PlaywrightPlatform=none -o /out
 
 FROM build AS bundle
 RUN dotnet ef migrations bundle --configuration Release \
@@ -33,6 +37,12 @@ WORKDIR /app
 COPY --from=bundle /out/migrate ./
 USER $APP_UID
 ENTRYPOINT ["./migrate"]
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
+WORKDIR /app
+COPY --from=publish-worker /out ./
+USER $APP_UID
+ENTRYPOINT ["dotnet", "TavernBoard.Worker.dll"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
 WORKDIR /app

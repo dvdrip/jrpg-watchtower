@@ -103,6 +103,17 @@ jobs:
           # These read tables, so they fail if the migrations didn't run.
           curl -fsS http://localhost:8080/api/dashboard/summary
           curl -fsS http://localhost:8080/api/upcoming-games
+      # Hangfire lists the worker here once it runs.
+      - name: Check that the worker runs
+        run: |
+          . ./.env
+          for _ in $(seq 60); do
+            if docker compose exec -T -e SQLCMDPASSWORD="$APP_PASSWORD" sql \
+              /opt/mssql-tools18/bin/sqlcmd -C -b -h -1 -W -S localhost -d TavernBoard -U tavern_app \
+              -Q "SET NOCOUNT ON; SELECT 'running' FROM HangFire.Server" | grep running; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Check that the app's login is limited
         run: |
           . ./.env
@@ -160,6 +171,12 @@ jobs:
           sed -i "s/^APP_PASSWORD=.*/APP_PASSWORD=$password/" .env
           docker compose up -d
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/sources | grep "CI source"
+          # The containers are new, so this line is from the new worker with the new password.
+          for _ in $(seq 60); do
+            if docker compose logs worker | grep "all the dispatchers started"; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Show the logs
         if: failure()
         run: docker compose ps -a && docker compose logs
