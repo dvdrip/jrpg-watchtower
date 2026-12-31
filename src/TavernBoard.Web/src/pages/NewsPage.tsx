@@ -62,7 +62,7 @@ export function NewsPage() {
           filters.watchlistOnly && (
             <>
               My games only shows news that matches an active entry on your{' '}
-              <Link to="/watchlist">watchlist</Link>.
+              <Link to="/watchlist">watchlist</Link>, and release dates from your Steam wishlist.
             </>
           )
         }

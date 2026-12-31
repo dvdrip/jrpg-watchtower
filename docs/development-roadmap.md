@@ -40,4 +40,5 @@ Removed in v0.6.
 - Read more news sources, including official Steam news.
 - Add a "My games" filter that shows only news about watchlist games.
 - Show which wishlisted games are coming and when, and suggest released ones.
+- Show new release dates and releases of wishlisted games in News.
 - Remove article writing and publishing.

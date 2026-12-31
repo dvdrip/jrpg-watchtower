@@ -26,6 +26,9 @@ public class NewsItem
     public DateTimeOffset DiscoveredAt { get; set; } = DateTimeOffset.UtcNow;
     public string ContentHash { get; set; } = string.Empty;
 
+    // Set for release news about a wishlisted game. Stories from feeds have sources instead.
+    public int? SteamAppId { get; set; }
+
     public ICollection<NewsItemSource> Sources { get; set; } = new List<NewsItemSource>();
 }
 

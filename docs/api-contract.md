@@ -41,7 +41,7 @@ Sources are deactivated, not deleted, because news items refer to them.
 
 `NewsListItemDto`: `{ id, title, originalUrl, publishedAt: string | null, discoveredAt, sourceNames: string[] }`
 
-- `GET /api/news?watchlistOnly=&search=&page=&pageSize=` -> paged, newest `publishedAt` first (`discoveredAt` if that is missing or later); `search` matches title, at most 500 characters (400 above that); `watchlistOnly=true` keeps stories whose title or source name contains the name or an alias of an active watchlist entry as whole words (accents, ™, ® and apostrophe or dash styles don't matter; Japanese, Chinese and Korean names match anywhere), unless the title contains one of that entry's excluded topics
+- `GET /api/news?watchlistOnly=&search=&page=&pageSize=` -> paged, newest `publishedAt` first (`discoveredAt` if that is missing or later); `search` matches title, at most 500 characters (400 above that); `watchlistOnly=true` keeps stories whose title or source name contains the name or an alias of an active watchlist entry as whole words (accents, ™, ® and apostrophe or dash styles don't matter; Japanese, Chinese and Korean names match anywhere), unless the title contains one of that entry's excluded topics. It also keeps release news about wishlisted games, which has no `sources` and `["Steam release dates"]` as `sourceNames`
 - `GET /api/news/{id}` -> `NewsListItemDto` plus `{ description: string | null, sources: { name, url, title: string | null, isPrimarySource, isIndependentConfirmation }[] }`, or 404
 
 ## Coming soon

@@ -114,6 +114,23 @@ public class NewsApiTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
+    public async Task ReleaseNews_CountsAsMyGamesAndNamesSteam()
+    {
+        var item = News("Suikoden is out now");
+        item.SteamAppId = 1;
+        await Fixture.SeedAsync(item, News("Other"));
+
+        var listed = Assert.Single((await GetAsync($"{Url}?watchlistOnly=true")).GetProperty("items").EnumerateArray());
+        var detail = await GetAsync($"{Url}/{item.Id}");
+
+        Assert.Equal("Suikoden is out now", listed.GetProperty("title").GetString());
+        Assert.Equal(Sorted(ListProperties), PropertyNames(listed));
+        Assert.Equal(["Steam release dates"], Strings(listed.GetProperty("sourceNames")));
+        Assert.Equal(["Steam release dates"], Strings(detail.GetProperty("sourceNames")));
+        Assert.Empty(detail.GetProperty("sources").EnumerateArray());
+    }
+
+    [Fact]
     public async Task List_PagesAndFiltersWatchlistNews()
     {
         await Fixture.SeedAsync(

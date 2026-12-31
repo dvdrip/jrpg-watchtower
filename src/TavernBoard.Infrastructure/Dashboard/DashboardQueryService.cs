@@ -9,13 +9,16 @@ namespace TavernBoard.Infrastructure.Dashboard;
 
 public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDashboardQueryService
 {
+    private const string SteamSourceName = "Steam release dates";
+
     private static readonly Expression<Func<NewsItem, NewsListItemDto>> NewsProjection = item => new NewsListItemDto(
         item.Id,
         item.Title,
         item.OriginalUrl,
         item.PublishedAt,
         item.DiscoveredAt,
-        item.Sources.Select(source => source.NewsSource.Name).ToList());
+        item.Sources.Select(source => source.NewsSource.Name).ToList(),
+        item.SteamAppId);
 
     public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
@@ -51,7 +54,7 @@ public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDas
 
         return page with
         {
-            Items = page.Items.Select(item => item with { SourceNames = DistinctNames(item.SourceNames) }).ToArray()
+            Items = page.Items.Select(item => item with { SourceNames = ReadSourceNames(item.SourceNames, item.SteamAppId) }).ToArray()
         };
     }
 
@@ -85,9 +88,9 @@ public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDas
                 .ToListAsync(cancellationToken))
             .ToLookup(source => source.NewsItemId, source => source.NewsSourceId);
 
-        var stories = await ordered.Select(item => new { item.Id, item.Title }).ToListAsync(cancellationToken);
+        var stories = await ordered.Select(item => new { item.Id, item.Title, item.SteamAppId }).ToListAsync(cancellationToken);
         var matches = stories
-            .Where(story => matcher.IsMatch(story.Title, sourcesByItem[story.Id]))
+            .Where(story => story.SteamAppId is not null || matcher.IsMatch(story.Title, sourcesByItem[story.Id]))
             .Select(story => story.Id)
             .ToList();
 
@@ -133,7 +136,7 @@ public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDas
             item.OriginalUrl,
             item.PublishedAt,
             item.DiscoveredAt,
-            DistinctNames(sources.Select(source => source.Name)),
+            ReadSourceNames(sources.Select(source => source.Name), item.SteamAppId),
             item.Description,
             sources);
     }
@@ -157,6 +160,6 @@ public sealed class DashboardQueryService(TavernBoardDbContext dbContext) : IDas
         return new PagedResult<TResult>(items, query.Page, query.PageSize, totalCount);
     }
 
-    private static string[] DistinctNames(IEnumerable<string> names) =>
-        names.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    private static string[] ReadSourceNames(IEnumerable<string> names, int? steamAppId) =>
+        steamAppId is null ? names.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToArray() : [SteamSourceName];
 }

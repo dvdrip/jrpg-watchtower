@@ -78,6 +78,11 @@ public sealed class UpcomingGamesService(
 
         var recent = SteamGame.RecentSince(now);
         var removed = new List<Guid>();
+        var savedStories = (await dbContext.NewsItems
+                .Where(story => story.SteamAppId != null)
+                .Select(story => story.NormalizedUrl)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
 
         foreach (var item in items.Where(item => item.Release is not null))
         {
@@ -108,7 +113,9 @@ public sealed class UpcomingGamesService(
                 dbContext.UpcomingGames.Add(game);
             }
 
+            var wasWaiting = game.Title.Length > 0 && !game.IsReleased;
             SteamGame.Update(game, item, tags, now);
+            AddStory(game, wasWaiting, savedStories, now);
             // A wishlisted game no longer needs a reason to be listed.
             game.Match = null;
         }
@@ -120,5 +127,21 @@ public sealed class UpcomingGamesService(
             .Select(game => game.Id));
         await dbContext.SaveChangesAsync(cancellationToken);
         await dbContext.UpcomingGames.DeleteVisibleAsync(removed, cancellationToken);
+    }
+
+    // The story is saved together with the game, so a failed run can't lose or repeat it.
+    private void AddStory(UpcomingGame game, bool wasWaiting, HashSet<string> savedStories, DateTimeOffset now)
+    {
+        var story = game switch
+        {
+            { IsHidden: true } => null,
+            { IsReleased: true } => wasWaiting ? ReleaseNews.Released(game, now) : null,
+            { ReleaseChangedAt: { } changedAt } => ReleaseNews.DateChanged(game, changedAt),
+            _ => null
+        };
+        if (story is not null && savedStories.Add(story.NormalizedUrl))
+        {
+            dbContext.NewsItems.Add(story);
+        }
     }
 }

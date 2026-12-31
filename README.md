@@ -169,7 +169,7 @@ The dashboard's Coming soon page lists the unreleased RPGs on a Steam wishlist: 
 
 Party size, recruiting and town building come from the Steam page. For well-known games that leave them out, they come from a list looked up by hand in `src/TavernBoard.Infrastructure/Steam/CheckedGame.cs`. Descriptions stay closed, and character totals the publisher doesn't advertise stay hidden, until you open them, to avoid spoilers. The source links in that list can contain spoilers.
 
-The worker updates the list every hour, without a Steam key. Hide the games you don't care about; they stay hidden after an update. The game art loads from Steam. The answers come from each game's store page and player tags, so a game that doesn't mention something shows "Not stated".
+The worker updates the list every hour, without a Steam key. When a game gets a date, moves, loses its date or comes out, a story about it appears in News, also under **My games only**. Hide the games you don't care about: they stay hidden after an update and get no stories. The game art loads from Steam. The answers come from each game's store page and player tags, so a game that doesn't mention something shows "Not stated".
 
 Two more pages cover games that are out. Just released has wishlisted RPGs and good matches from the last 90 days. Already out has older matches you may have missed. Wishlisted games are updated every hour with Coming soon, and the worker looks for new matches every six hours. It compares player tags with the RPGs you wishlisted or recommended in a public Steam review, and keeps the ones other players reviewed well. Games you already wishlisted, reviewed or hid are left out of the suggestions. Your Steam profile has to be public too, or the suggestions stop updating.
 
