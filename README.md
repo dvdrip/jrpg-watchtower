@@ -119,7 +119,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. This also creates the database and the `tavern_app` login, and applies new migrations.
 
-The worker runs too and checks for news and games. For the game pages, set `STEAM_WISHLIST_ID` in `.env`. It can't write articles or publish to Substack. For those, stop it with `docker compose stop worker` and run the worker on Windows with the `tavern_app` connection string above.
+The worker runs too and checks for news and games. For the game pages, set `STEAM_WISHLIST_ID` in `.env`. It can't write articles or publish to Substack. For those, stop it with `docker compose stop worker` and run the worker on Windows with the `tavern_app` connection string above. Stop it again after each `docker compose up`, because the two workers would share the same jobs.
 
 The app starts again whenever Docker does. To stop it until you start it yourself, run `docker compose stop`.
 
